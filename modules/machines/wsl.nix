@@ -3,6 +3,8 @@
   ...
 }:
 {
+  clan.inventory.machines.wsl.deploy.targetHost = "urie@192.168.2.136";
+
   # Windows 上的 WSL2 发行版。没有可部署的 SSH 目标：进 WSL 后自己
   # `nixos-rebuild switch --flake .#wsl`（需要先 `git add` 这个文件）。
   clan.machines.wsl =
