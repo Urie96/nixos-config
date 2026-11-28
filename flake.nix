@@ -112,6 +112,9 @@
     nixbot.inputs.nixpkgs.follows = "nixpkgs";
     nixbot.inputs.treefmt-nix.follows = "treefmt-nix";
 
+    nixos-wsl.url = "github:nix-community/NixOS-WSL/main";
+    nixos-wsl.inputs.nixpkgs.follows = "nixpkgs";
+
     # nixos-raspberrypi.url = "github:nvmd/nixos-raspberrypi/main";
     # nixos-raspberrypi.inputs.nixpkgs.follows = "nixpkgs";
   };
