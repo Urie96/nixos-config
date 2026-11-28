@@ -4,6 +4,7 @@
     let
       keys = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILngYCsNBe3TMnnpOaxTnVoOCsJq1hq+ge5pYARiNWCC lubui.com@gmail.com"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM+Kf1dZVd3jlw112FGdntYm+ioiqh5H/Ix921/ySdR0 urie@wsl"
       ];
       username = config.my.mainUser.name;
     in
