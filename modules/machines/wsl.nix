@@ -31,12 +31,16 @@
         defaultUser = config.my.mainUser.name;
       };
 
-      # WSL 自己生成 /etc/resolv.conf（上游是 Windows 侧那个会变的虚拟网关）。
-      # 但 srvos 的 common 打开 networking.useNetworkd，nixpkgs 的 networkd 模块
-      # 顺手把 services.resolved 设成默认开启，两者同时管 resolv.conf 会触发
-      # nixos-wsl 的 assertion；而且这里没有 networkd 的 .network 文件，resolved
-      # 拿不到上游 DNS。让 WSL 继续管 resolv.conf，关掉 resolved。
-      services.resolved.enable = lib.mkForce false;
+      # eth0 的地址和默认路由是 WSL 自己配的（NAT 模式下由 Windows 侧的 DHCP
+      # helper 下发，nixos-wsl 因此关掉了 dhcpcd，它没有标准 DHCP 服务可租）。
+      # 而 srvos 的 common 和 clan 的 recommendedDefaults 都把 networking.useNetworkd
+      # 设成默认开启，nixpkgs 会给所有以太网口生成 99-ethernet-default-dhcp.network。
+      # networkd 一旦接管 eth0，就按 KeepConfiguration=no 把 WSL 配好的地址/路由
+      # 清掉，再自己去发 DHCP discover，但那个 helper 不响应 —— 于是 eth0 只剩
+      # IPv6 link-local，`ip a` 里没有 IPv4，整台机器断网。
+      # 退回 legacy networking：没有 dhcpcd、也没有 networkd 管接口，WSL 的配置
+      # 原样保留（systemd-networkd / systemd-resolved 也就都不会被默认打开）。
+      networking.useNetworkd = lib.mkForce false;
 
       # WSL 没有 machines/wsl/hardware-configuration.nix（不需要 disko/硬件探测），
       # 平台得自己钉住。ARM 版 Windows 上的 WSL 要改成 aarch64-linux。
