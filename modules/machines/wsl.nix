@@ -21,29 +21,25 @@
         # /etc/wsl.conf、WSLg 的 X11 socket、Windows 驱动库等。
         self.inputs.nixos-wsl.nixosModules.default
       ]
-      ++ (with self.nixosModules; [
-        full
-        wsl-windows
+      ++ (with self.nixosModules; [ full ])
+      ++ (with self.windowsModule; [
+        common
+        font
+        herdr-app
       ]);
 
       my.mainUser.name = "urie";
 
-      # Windows 侧的东西（字体、家目录文件）不由 nixos-rebuild switch 做：
-      # switch 只把 `windows-switch` 装进 PATH，之后手动跑它。详见
-      # modules/features/wsl-windows.nix。
-      my.wsl = {
+      # Windows 侧的东西（字体、家目录文件、herdr-app）不由 nixos-rebuild
+      # switch 做：switch 只把 `windows-activate` 装进 PATH，之后手动跑它。
+      # 机制在 modules/windows/（windowsModule.common），这台机器装什么字体、
+      # herdr-app 的 settings 在 modules/desktop/{font,herdr-app} 里。
+      windows = {
         enable = true;
 
-        fonts = {
-          packages = [ pkgs.maple-mono.NF-CN-unhinted ];
-          # 整包 16 个字重共 319 MB，Windows 侧只用得上这四个。
-          include = [
-            "*-Regular.ttf"
-            "*-Bold.ttf"
-            "*-Italic.ttf"
-            "*-BoldItalic.ttf"
-          ];
-        };
+        # Windows 侧的 %USERPROFILE%，由 nix 声明（脚本不再运行时探测）。
+        # 换 Windows 用户/换机器时改这里。
+        home.directory = "/mnt/c/Users/urie9";
       };
 
       wsl = {

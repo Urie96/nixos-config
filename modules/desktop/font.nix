@@ -29,6 +29,24 @@
       };
     };
 
+  # Windows 侧（WSL）发哪些字体过去：packages 整包进 store，include 是复制到
+  # %LOCALAPPDATA%\Microsoft\Windows\Fonts 的文件名白名单。
+  # 机制和 `windows.fonts` 选项在 modules/windows/fonts.nix。
+  flake.windowsModule.font =
+    { pkgs, ... }:
+    {
+      windows.fonts = {
+        packages = [ pkgs.maple-mono.NF-CN-unhinted ];
+        # 整包 16 个字重共 319 MB，Windows 侧只用得上这四个。
+        include = [
+          "*-Regular.ttf"
+          "*-Bold.ttf"
+          "*-Italic.ttf"
+          "*-BoldItalic.ttf"
+        ];
+      };
+    };
+
   flake.darwinModules.font =
     { pkgs, inputs', ... }:
     let

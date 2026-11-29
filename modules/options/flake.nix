@@ -50,6 +50,15 @@ in
     description = "nix-on-droid modules, keyed by module name.";
   };
 
+  # Windows 侧（WSL）的模块：windows-activate 命令和往 Windows 家目录、
+  # 注册表、字体里写东西的每一步。只有 wsl 机器导入，但它们是 NixOS 模块
+  # （class = "nixos"）。
+  options.flake.windowsModule = mkModuleOutput {
+    output = "windowsModule";
+    class = "nixos";
+    description = "Windows-side (WSL) modules, keyed by module name.";
+  };
+
   # system-manager 的 makeSystemConfig 用 lib.evalModules 但没有设置 class,
   # 所以这里不打 _class,只保留 _file(见 system-manager/nix/lib.nix)。
   options.flake.sysModules = mkModuleOutput {

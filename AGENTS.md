@@ -7,7 +7,7 @@
 - 机器定义在 `modules/machines/<machine>.nix`：同一个文件声明 `clan.machines.<machine>`（该机器导入的 module 集合）和 `clan.inventory.machines.<machine>`（部署目标）。机器配置统一写在这里，不要在 `machines/<machine>/` 下新建 `configuration.nix`（clan 也会自动导入它，会造成两份 source of truth）；修改前先确认目标机器，避免把一台机器的变更应用到其他机器。
 - `machines/<machine>/` 只放 clan 自动导入的硬件层文件：`hardware-configuration.nix`、`disko.nix`、`facter.json`。路径来自 clan 的约定，不要移动或重命名。
 - 可复用配置按用途放在 `modules/` 的子目录里（`common`、`system`、`services`、`features`、`home`、`desktop`、`apps`、`wrappers`、`overlays`），导出成 `flake.<class>Modules.<name>`（如 `flake.nixosModules.common`），再由 `modules/{base,full,server,selfhost}.nix` 组合成机器导入的 module 集合。
-- `modules/options/` 声明自定义的 flake 输出和 `my.*` 选项；`modules/machines/{nix-on-droid,devbox}.nix` 用 `perSystem` 定义非 clan 目标（nix-on-droid、system-manager）。
+- `modules/options/` 声明自定义的 flake 输出；`modules/machines/{nix-on-droid,devbox}.nix` 用 `perSystem` 定义非 clan 目标（nix-on-droid、system-manager）。
 
 当前主要机器：
 
