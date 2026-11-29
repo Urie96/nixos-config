@@ -22,7 +22,7 @@
     in
     {
       options.windows.herdrApp = {
-        enable = lib.mkEnableOption "没装时用上游安装器装 Windows 侧的 herdr-app，并同步下面的 settings/themes 到 Windows 家目录的 .config/herdr-app/";
+        enable = lib.mkEnableOption "没装时用上游安装器装 Windows 侧的 herdr-app，并同步下面的 settings/themes/keys 到 Windows 家目录的 .config/herdr-app/";
 
         settings = lib.mkOption {
           type = with lib.types; attrsOf anything;
@@ -38,6 +38,27 @@
             写成 Windows 侧 `%USERPROFILE%\.config\herdr-app\settings.json` 的内容
             （空对象就整个文件都不写）。这份是权威的：herdr-app 自己在设置界面里
             改的东西会被下次 `windows-activate` 覆盖回去。
+          '';
+        };
+
+        keys = lib.mkOption {
+          type = with lib.types; attrsOf (attrsOf anything);
+          default = { };
+          example = lib.literalExpression ''
+            {
+              global = { "cmd-shift-t" = "tab.new"; };
+              terminal = { "cmd-shift-c" = "terminal.copy"; };
+            }
+          '';
+          description = ''
+            写成 Windows 侧 `%USERPROFILE%\.config\herdr-app\keys.json`（空对象就整个
+            文件都不写）。section 是 `global`、`layout:<name>`、`terminal`、`mod:<name>`，
+            越具体越优先；值是命令（`name` 或 `name:value`）、`send:<文本>`、
+            `<mod>.<command>`、`terminal`，也可以是 `{ command = ...; args = ...; }`。
+
+            modifier 用 `ctrl-` / `alt-` / `shift-` / `cmd-`：`cmd-` 是平台键，
+            在 Windows 上就是 Win 键。这份是权威的，herdr-app 界面里改的快捷键
+            会被下次 `windows-activate` 覆盖回去。
           '';
         };
 
@@ -65,6 +86,9 @@
           // lib.optionalAttrs (herdrApp.settings != { }) {
             ".config/herdr-app/settings.json".source =
               jsonFormat.generate "herdr-app-settings.json" herdrApp.settings;
+          }
+          // lib.optionalAttrs (herdrApp.keys != { }) {
+            ".config/herdr-app/keys.json".source = jsonFormat.generate "herdr-app-keys.json" herdrApp.keys;
           };
 
         windows.activateScript.herdr-app = {
