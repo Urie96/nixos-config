@@ -12,6 +12,7 @@
       config,
       inputs',
       lib,
+      pkgs,
       ...
     }:
     {
@@ -22,9 +23,28 @@
       ]
       ++ (with self.nixosModules; [
         full
+        wsl-windows
       ]);
 
       my.mainUser.name = "urie";
+
+      # Windows 侧的东西（字体、家目录文件）不由 nixos-rebuild switch 做：
+      # switch 只把 `windows-switch` 装进 PATH，之后手动跑它。详见
+      # modules/features/wsl-windows.nix。
+      my.wsl = {
+        enable = true;
+
+        fonts = {
+          packages = [ pkgs.maple-mono.NF-CN-unhinted ];
+          # 整包 16 个字重共 319 MB，Windows 侧只用得上这四个。
+          include = [
+            "*-Regular.ttf"
+            "*-Bold.ttf"
+            "*-Italic.ttf"
+            "*-BoldItalic.ttf"
+          ];
+        };
+      };
 
       wsl = {
         enable = true;
