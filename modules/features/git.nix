@@ -148,6 +148,22 @@
 
           github.user = "Urie96";
 
+          # GitHub 统一走 HTTPS（而不是 SSH）：本机的认证靠下面 gh 的
+          # credential helper（token 由 fish wrapper 从 sops 解密成 GITHUB_TOKEN），
+          # 这样 clone 时写成 git@github.com: 的仓库、submodule 也会被改写到
+          # https，不需要每台机器都放一把 GitHub SSH 私钥。
+          # 只想让 push 走 HTTPS、fetch 继续走 SSH 的话，改成 pushInsteadOf。
+          url = {
+            "https://github.com/".insteadOf = [
+              "git@github.com:"
+              "ssh://git@github.com/"
+            ];
+            "https://gist.github.com/".insteadOf = [
+              "git@gist.github.com:"
+              "ssh://git@gist.github.com/"
+            ];
+          };
+
           init.defaultBranch = "main";
 
           credential = {

@@ -115,6 +115,12 @@
     nixos-wsl.url = "github:nix-community/NixOS-WSL/main";
     nixos-wsl.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Windows 侧的声明式管理（字体、家目录文件、注册表、herdr-app），独立仓库。
+    # 开发期指向本地路径：改完 ~/nix-windows 必须 `nix flake update nix-windows`，
+    # 否则这里会静默沿用旧版本（path: 按 narHash 锁定，没有 dirty 警告）。
+    nix-windows.url = "github:Urie96/nix-windows";
+    nix-windows.inputs.nixpkgs.follows = "nixpkgs";
+
     # nixos-raspberrypi.url = "github:nvmd/nixos-raspberrypi/main";
     # nixos-raspberrypi.inputs.nixpkgs.follows = "nixpkgs";
   };

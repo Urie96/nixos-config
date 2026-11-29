@@ -577,6 +577,26 @@
         "url": "https://git.clan.lol/clan/nix-select/archive/main.tar.gz"
       }
     },
+    "nix-windows": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795967205,
+        "narHash": "sha256-USG/803596WWBy8UUs/7r150yBfOU9gqbWXPLhR7asM=",
+        "owner": "Urie96",
+        "repo": "nix-windows",
+        "rev": "a938173591a282d4d6e484b144e0f3cc4711aaac",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Urie96",
+        "repo": "nix-windows",
+        "type": "github"
+      }
+    },
     "nixbot": {
       "inputs": {
         "nixpkgs": [
@@ -820,6 +840,7 @@
         "nix-homebrew": "nix-homebrew",
         "nix-index-database": "nix-index-database",
         "nix-on-droid": "nix-on-droid",
+        "nix-windows": "nix-windows",
         "nixbot": "nixbot",
         "nixos-hardware": "nixos-hardware",
         "nixos-wsl": "nixos-wsl",

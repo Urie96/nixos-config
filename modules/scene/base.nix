@@ -5,6 +5,8 @@
       common
       sshd
       nix-daemon
+      # access-tokens（GitHub 限流）走 clan vars + sops include，见该模块注释
+      nix-access-token
       user
       fish
       lazygit
@@ -37,6 +39,7 @@
       sshd
       rime
       nix-daemon
+      nix-access-token
       basePkgs
     ];
   };

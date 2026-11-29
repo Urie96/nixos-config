@@ -29,6 +29,29 @@
       };
     };
 
+  # Windows 侧（WSL）发哪些字体过去：逐个列出要复制的文件，每个文件会变成
+  # 一条 file 资源（复制到 %LOCALAPPDATA%\Microsoft\Windows\Fonts）加一条
+  # 注册表值（HKCU\...\Fonts\"<名字> (TrueType)"）。
+  # 机制和 `fonts.files` 选项在独立仓库 nix-windows 里（那里的选项没有
+  # `windows.` 前缀，整个 class 就是 Windows 侧）。
+  #
+  # 整包 16 个字重共 319 MB，Windows 侧只用得上这四个，所以不用通配符：
+  # 包升级时多出来的字重不会被偷偷装进去。
+  flake.windowsModules.font =
+    { pkgs, ... }:
+    let
+      maple = pkgs.maple-mono.NF-CN-unhinted;
+      file = name: "${maple}/share/fonts/truetype/${name}";
+    in
+    {
+      fonts.files = [
+        (file "MapleMono-NF-CN-Regular.ttf")
+        (file "MapleMono-NF-CN-Bold.ttf")
+        (file "MapleMono-NF-CN-Italic.ttf")
+        (file "MapleMono-NF-CN-BoldItalic.ttf")
+      ];
+    };
+
   flake.darwinModules.font =
     { pkgs, inputs', ... }:
     let

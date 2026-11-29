@@ -4,6 +4,7 @@
 
   clan.machines.tencent-cloud-korea = {
     imports = with self.nixosModules; [
+      fail2ban
       common
       server
       singbox-kr

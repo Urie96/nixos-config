@@ -50,6 +50,32 @@ in
     description = "nix-on-droid modules, keyed by module name.";
   };
 
+  # Windows 侧（WSL）的模块：这台机器往 Windows 家目录、注册表、字体里
+  # 放什么。机制（选项、runner、journal）在独立仓库 nix-windows 里，这里
+  # 只放「选择」，所以 class 是 nix-windows 自己的 "windows"，不是 nixos。
+  options.flake.windowsModules = mkModuleOutput {
+    output = "windowsModules";
+    class = "windows";
+    description = "Windows-side (WSL) choice modules, keyed by module name.";
+  };
+
+  # Windows 侧的树。值是 `inputs.nix-windows.lib.mkWindows*` 求值出来的结果
+  # （不是模块），所以类型是 lazyAttrsOf raw —— 和 flake-parts 给
+  # flake.nixosConfigurations 用的是同一个（见 flake-parts/modules/nixosConfigurations.nix）。
+  # 不要复用上面的 mkModuleOutput：它会把值包成 `imports = [ v ]`，而这里
+  # 的 v 是一份 evalModules 的结果。
+  options.flake.windowsHomeConfigurations = lib.mkOption {
+    type = lib.types.lazyAttrsOf lib.types.raw;
+    default = { };
+    description = "Windows user-scope (HKCU) trees, keyed by \"<windows user>@<host>\".";
+  };
+
+  options.flake.windowsConfigurations = lib.mkOption {
+    type = lib.types.lazyAttrsOf lib.types.raw;
+    default = { };
+    description = "Windows system-scope (HKLM) trees, keyed by tree name.";
+  };
+
   # system-manager 的 makeSystemConfig 用 lib.evalModules 但没有设置 class,
   # 所以这里不打 _class,只保留 _file(见 system-manager/nix/lib.nix)。
   options.flake.sysModules = mkModuleOutput {
