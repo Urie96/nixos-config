@@ -31,12 +31,15 @@ vim.opt.foldlevel = 99 -- disable auto fold
 vim.opt.number = true
 vim.opt.mouse = 'a' -- Enable mouse mode, can be useful for resizing splits for example!
 vim.opt.showmode = false -- Don't show the mode, since it's already in the status line
+vim.g.is_remote = vim.env.SSH_CONNECTION ~= nil
+  or vim.env.SSH_CLIENT ~= nil
+  or vim.env.SSH_TTY ~= nil
+  or vim.env.HC_TERMINAL_SOCKET ~= nil
 vim.schedule(function()
   -- Schedule the setting after `UiEnter` because it can increase startup-time.
   -- only set clipboard if not in ssh, to make sure the OSC 52
-  local is_remote = vim.env.SSH_CONNECTION ~= nil or vim.env.SSH_CLIENT ~= nil or vim.env.SSH_TTY ~= nil
-  vim.opt.clipboard = is_remote and '' or 'unnamedplus' -- Sync with system clipboard
-  vim.g.clipboard = is_remote and 'osc52' or nil
+  vim.opt.clipboard = vim.g.is_remote and '' or 'unnamedplus' -- Sync with system clipboard
+  vim.g.clipboard = vim.g.is_remote and 'osc52' or nil
 end)
 vim.opt.breakindent = true -- Enable break indent
 vim.opt.undofile = true -- Save undo history
