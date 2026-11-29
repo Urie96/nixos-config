@@ -31,6 +31,7 @@
         nix-builders-client
         # Switch 游戏文件处理工具；prod.keys 的 clan var 在模块里声明
         hacbrewpacklz
+        fail2ban
       ];
 
       my.mainUser.name = "urie";

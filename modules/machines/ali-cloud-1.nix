@@ -7,6 +7,7 @@
     imports = with self.nixosModules; [
       base
       server
+      fail2ban
     ];
 
     nix.settings.substituters = lib.mkForce [
