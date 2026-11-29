@@ -587,14 +587,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795962238,
-        "narHash": "sha256-qUATnwsXhidc9WlyhdZZnU8gJAw9h5criQYUmnVCChs=",
-        "path": "/home/urie/nix-windows",
-        "type": "path"
+        "lastModified": 1795967205,
+        "narHash": "sha256-USG/803596WWBy8UUs/7r150yBfOU9gqbWXPLhR7asM=",
+        "owner": "Urie96",
+        "repo": "nix-windows",
+        "rev": "a938173591a282d4d6e484b144e0f3cc4711aaac",
+        "type": "github"
       },
       "original": {
-        "path": "/home/urie/nix-windows",
-        "type": "path"
+        "owner": "Urie96",
+        "repo": "nix-windows",
+        "type": "github"
       }
     },
     "nixbot": {

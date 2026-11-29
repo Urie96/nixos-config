@@ -39,7 +39,6 @@
         # "NetEase.CloudMusic" = machine;
         "Valve.Steam" = machine;
         "EpicGames.EpicGamesLauncher" = machine;
-        "AutoHotkey.AutoHotkey" = { };
         # "LizardByte.Sunshine" = machine;
         # "VirtualDesktop.Streamer" = machine;
         "ALCPU.CoreTemp" = machine;

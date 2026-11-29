@@ -70,14 +70,16 @@ in
   #   nix run .#nix-windows -- check   # 有漂移就退出 1
   #
   # 机制（选项、runner、journal）在独立仓库 nix-windows；这台机器装什么
-  # 字体、herdr-app 的 settings/keys、Windows 侧哪些程序（winget）仍在本仓库的
-  # modules/desktop/{font,herdr-app,winget} 里，导出成 flake.windowsModules.*。
+  # 字体、herdr-app 的 settings/keys、Windows 侧哪些程序（winget）、AutoHotkey
+  # 热键仍在本仓库的 modules/desktop/{ahk,font,herdr-app,winget} 里，导出成
+  # flake.windowsModules.*。
   flake.windowsHomeConfigurations.${windowsTree} =
     inputs.nix-windows.lib.mkWindowsHome {
       name = windowsTree;
       pkgs = windowsPkgs;
       flakeRev = self.rev or self.dirtyRev or "unknown";
       modules = with self.windowsModules; [
+        ahk
         font
         herdr-app
         winget
