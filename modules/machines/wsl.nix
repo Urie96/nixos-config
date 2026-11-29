@@ -70,8 +70,8 @@ in
   #   nix run .#nix-windows -- check   # 有漂移就退出 1
   #
   # 机制（选项、runner、journal）在独立仓库 nix-windows；这台机器装什么
-  # 字体、herdr-app 的 settings/keys 仍在本仓库的
-  # modules/desktop/{font,herdr-app} 里，导出成 flake.windowsModules.*。
+  # 字体、herdr-app 的 settings/keys、Windows 侧哪些程序（winget）仍在本仓库的
+  # modules/desktop/{font,herdr-app,winget} 里，导出成 flake.windowsModules.*。
   flake.windowsHomeConfigurations.${windowsTree} =
     inputs.nix-windows.lib.mkWindowsHome {
       name = windowsTree;
@@ -80,6 +80,7 @@ in
       modules = with self.windowsModules; [
         font
         herdr-app
+        winget
       ] ++ [
         # C:\Users\urie9\.wslconfig：WSL 虚拟机本身的配置（INI），由 Windows 侧
         # 的 wsl.exe 在启动 VM 时读，跟 Linux 发行版里的任何文件无关。渲染成

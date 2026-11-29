@@ -587,8 +587,8 @@
         ]
       },
       "locked": {
-        "lastModified": 1795950362,
-        "narHash": "sha256-hhEukiq7eCcsfO+gEv4yDoonBYQSbleKTZz36p9V138=",
+        "lastModified": 1795962238,
+        "narHash": "sha256-qUATnwsXhidc9WlyhdZZnU8gJAw9h5criQYUmnVCChs=",
         "path": "/home/urie/nix-windows",
         "type": "path"
       },
