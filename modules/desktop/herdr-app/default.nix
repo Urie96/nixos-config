@@ -1,10 +1,10 @@
 {
   # 这台机器的 Windows 侧 herdr-app（GUI）用哪些设置、哪个主题、哪些快捷键。
   #
-  # 机制在 modules/windows/herdr-app.nix（flake.windowsModule.common）：
-  # 选项、没装时用上游安装器装一次、把文件交给 windows.home.file 复制。
+  # 机制在独立仓库 nix-windows 里（选项、没装时用上游安装器装一次、把文件
+  # 交给 home.file 复制；选项名是 programs.herdr-app，没有 `windows.` 前缀）。
   # 这里只写选择：启不启用、settings、themes、keys。
-  flake.windowsModule.herdr-app =
+  flake.windowsModules.herdr-app =
     { ... }:
     let
       # keys.json 里 `send:\u0017` 这样的值是真正的控制字符（这个例子是 Ctrl-W），
@@ -12,7 +12,7 @@
       esc = json: builtins.fromJSON ''"${json}"'';
     in
     {
-      windows.herdrApp = {
+      programs.herdr-app = {
         enable = true;
 
         settings = {

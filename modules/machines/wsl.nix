@@ -1,7 +1,15 @@
 {
   self,
+  inputs,
   ...
 }:
+let
+  # Windows 侧那条树的身份：`<Windows 用户名>@<主机名>`。用户名/主机名只在这
+  # 里出现一次，树的其余部分（%USERPROFILE%、%LOCALAPPDATA%、注册表路径）都
+  # 由它推出来。
+  windowsTree = "urie9@wsl";
+  windowsPkgs = inputs.nixpkgs.legacyPackages.x86_64-linux;
+in
 {
   clan.inventory.machines.wsl.deploy.targetHost = "urie@192.168.2.136";
 
@@ -21,26 +29,9 @@
         # /etc/wsl.conf、WSLg 的 X11 socket、Windows 驱动库等。
         self.inputs.nixos-wsl.nixosModules.default
       ]
-      ++ (with self.nixosModules; [ full ])
-      ++ (with self.windowsModule; [
-        common
-        font
-        herdr-app
-      ]);
+      ++ (with self.nixosModules; [ full ]);
 
       my.mainUser.name = "urie";
-
-      # Windows 侧的东西（字体、家目录文件、herdr-app）不由 nixos-rebuild
-      # switch 做：switch 只把 `windows-activate` 装进 PATH，之后手动跑它。
-      # 机制在 modules/windows/（windowsModule.common），这台机器装什么字体、
-      # herdr-app 的 settings 在 modules/desktop/{font,herdr-app} 里。
-      windows = {
-        enable = true;
-
-        # Windows 侧的 %USERPROFILE%，由 nix 声明（脚本不再运行时探测）。
-        # 换 Windows 用户/换机器时改这里。
-        home.directory = "/mnt/c/Users/urie9";
-      };
 
       wsl = {
         enable = true;
@@ -68,4 +59,49 @@
 
       system.stateVersion = "26.11";
     };
+
+  # ── Windows 侧 ─────────────────────────────────────────────────────────────
+  # Windows 家目录/注册表/字体不由 nixos-rebuild switch 写：activation 是
+  # root，往 Windows 家目录里以 root 写文件会把属主变成管理员，而且 WSL 的
+  # interop 在 systemd 里不保证可用。所以这里只产出一棵树和一个命令：
+  #
+  #   nix run .#nix-windows -- plan    # 只读，看差异
+  #   nix run .#nix-windows -- apply   # 写入，并记 journal
+  #   nix run .#nix-windows -- check   # 有漂移就退出 1
+  #
+  # 机制（选项、runner、journal）在独立仓库 nix-windows；这台机器装什么
+  # 字体、herdr-app 的 settings/keys 仍在本仓库的
+  # modules/desktop/{font,herdr-app} 里，导出成 flake.windowsModules.*。
+  flake.windowsHomeConfigurations.${windowsTree} =
+    inputs.nix-windows.lib.mkWindowsHome {
+      name = windowsTree;
+      pkgs = windowsPkgs;
+      flakeRev = self.rev or self.dirtyRev or "unknown";
+      modules = with self.windowsModules; [
+        font
+        herdr-app
+      ] ++ [
+        # C:\Users\urie9\.wslconfig：WSL 虚拟机本身的配置（INI），由 Windows 侧
+        # 的 wsl.exe 在启动 VM 时读，跟 Linux 发行版里的任何文件无关。渲染成
+        # home.file 资源（不是 activation 的一部分），所以 plan/check 能 diff 出
+        # 漂移，改完要在 PowerShell 里 `wsl --shutdown` 才生效。INI 的渲染规则
+        # 在 nix-windows 的 modules/wslconfig.nix：值不加引号、布尔小写、列表
+        # 逗号分隔、行尾 CRLF。
+        {
+          wsl.config.wsl2.networkingMode = "mirrored";
+        }
+      ];
+    };
+
+  # 机器范围（HKLM）的树：现在只有骨架，没有任何资源。写 HKLM 需要 stage 到
+  # %ProgramFiles% 再提权一次，那部分还没实现；先把 eval 形态和 scope 断言
+  # 钉住，以后往里加资源不用改结构。
+  flake.windowsConfigurations.wsl = inputs.nix-windows.lib.mkWindows {
+    name = "wsl";
+    pkgs = windowsPkgs;
+    flakeRev = self.rev or self.dirtyRev or "unknown";
+  };
+
+  flake.packages.x86_64-linux.nix-windows =
+    self.windowsHomeConfigurations.${windowsTree}.config.system.build.deploy;
 }
