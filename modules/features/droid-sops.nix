@@ -1,0 +1,104 @@
+# nix-on-droid 上的 sops-nix。
+#
+# 只有 Home Manager 那个模块能用：NixOS 模块靠 systemd oneshot + 把 /run/secrets
+# 挂成 ramfs + chown root:keys，droid 三样都没有（chroot 是假 root、没有 systemd、
+# /run 也不存在）。HM 模块是 userMode（`-ignore-passwd`、不 mount、不 chown），
+# 正好对付 Android：uid 10353 在 /etc/passwd 里都查不到（见
+# modules/machines/nix-on-droid.nix 里关于 uid 的注释）。
+#
+# 但 HM 模块的触发器只有 systemd user unit 和 launchd，所以这里：
+#   · 关掉它生成的 systemd unit（droid 上只会留一堆死文件）和那段 systemctl 调用；
+#   · 自己跑它生成的那个脚本 —— `systemd.user.services.sops-nix.Service.ExecStart`
+#     就是 sops-nix 的 `writeShellScript "sops-nix-user"`，里面已经包含
+#     age-keygen（generateKey）+ `sops-install-secrets -ignore-passwd <manifest>`。
+#     不复制上游的 manifest 逻辑，升级 sops-nix 也不会飘。
+#
+# 落点全在 $HOME 下：droid 上可写的只有 app 的 files/ 目录和 $HOME，而 userMode
+# 本来就该写 per-user 目录。
+#
+# ── age 密钥（唯一必须手工的一步）────────────────────────────────────────────
+#
+# 服务器上的 key 是 clan deploy 时传到 /var/lib/sops-nix/key.txt 的；droid 没有
+# deploy 通道，所以由设备自己生成（generateKey = true）：
+#
+#   1. 首次激活（`pull-deploy` / `nix-on-droid switch`）会生成
+#      $HOME/.config/sops/age/keys.txt —— 此时解不开任何 secret（还没被授权），
+#      下面的步骤只打 warning，不会让激活失败；
+#   2. 设备上 `grep public ~/.config/sops/age/keys.txt`；
+#   3. 管理机上 `clan secrets machines add nix-on-droid <age1...>`，
+#      再 `clan vars fix nix-on-droid` 给每个 shared secret 补上 recipient；
+#   4. 下一轮部署就能解出 api-keys 那些 var。
+#
+# 重装 app / 清数据会连 $HOME 一起删掉，也就是丢 key，需要重做 2-4。
+{ self, ... }:
+{
+  flake.droidModules.sops =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      home = config.user.home;
+      keyFile = "${home}/.config/sops/age/keys.txt";
+      stateDir = "${home}/.local/state/sops";
+    in
+    {
+      home-manager.sharedModules = [
+        self.inputs.sops-nix.homeManagerModules.sops
+        (
+          {
+            config,
+            lib,
+            pkgs,
+            ...
+          }:
+          let
+            # HM 的 systemd 模块把 service 配置值统一归成 list（这里只有一个元素）：
+            # 这个 store path 就是 sops-nix 的 `writeShellScript "sops-nix-user"`。
+            sopsScript = lib.head (lib.toList config.systemd.user.services.sops-nix.Service.ExecStart);
+          in
+          {
+            # 每个 secret 都自带 sopsFile，但 HM 模块的这个选项没有默认值
+            # （clan 在 NixOS 侧也是塞一个空的 dummy 文件糊过去的）。
+            sops.defaultSopsFile = pkgs.emptyFile;
+
+            sops.age = {
+              inherit keyFile;
+              generateKey = true;
+            };
+
+            # 默认是 %r/secrets.d，依赖 $XDG_RUNTIME_DIR（Android 上不存在）。
+            sops.defaultSecretsMountPoint = "${stateDir}/secrets.d";
+            sops.defaultSymlinkPath = "${stateDir}/secrets";
+
+            # droid 上能解的 clan var 全在这里声明一次（和 devbox 的
+            # modules/machines/devbox/default.nix 里的 helper 同一个思路：NixOS /
+            # darwin 由 clan 自己按 generator 声明，droid 没有那层，所以这里补齐）。
+            # 以后给 droid 单独加 generator 时不用再碰消费方的模块。
+            sops.secrets = self.lib.clanVars.sopsSecretsFor "nix-on-droid";
+
+            systemd.user.services.sops-nix.enable = false;
+            home.activation.sops-nix = lib.mkForce "";
+
+            home.activation."sops-install" = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+              # userMode 下 sops-install-secrets 无条件读 $XDG_RUNTIME_DIR（哪怕
+              # manifest 里没有任何 %r 路径），没有就报
+              # "cannot figure out runtime directory"。Android 上没人设它。
+              XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-${home}/.cache/run}"
+              mkdir -p "$XDG_RUNTIME_DIR"
+              export XDG_RUNTIME_DIR
+
+              # 解不开只警告：设备刚重装 / 公钥还没被 clan 授权时这是必然状态，
+              # 而 activation 非零退出会让 pull-deploy 每 6 小时失败一次、设备永远
+              # 停在旧 generation（modules/features/pull-deploy.nix 激活后会校验
+              # $current 指向）。
+              $DRY_RUN_CMD ${sopsScript} \
+                || echo "sops: 解密失败（设备的 age 公钥还没被 clan 授权？）" >&2
+            '';
+          }
+        )
+      ];
+    };
+}

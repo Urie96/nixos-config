@@ -200,6 +200,25 @@ in
         };
       };
 
+      # droid 版本（nix-on-droid 的 module system，class = nixOnDroid）：「只声明
+      # 不消费」的同一个骨架，让 droid 模块里可以照 NixOS 的写法声明 generator，
+      # 再由 flake.clanVarsOnlyMachines.nix-on-droid 的 `from` 搬进假机器。
+      # droid 自己不会生成或读取 secret，只有 clan CLI 通过假机器做。
+      flake.droidModules.clan-vars = {
+        # 重复 import 时按 key 去重（否则 option 会被声明多次）
+        key = "clan-vars";
+
+        options.clan.core.vars.generators = lib.mkOption {
+          type = lib.types.lazyAttrsOf lib.types.deferredModule;
+          default = { };
+          description = ''
+            nix-on-droid 侧声明的 clan vars generator（写法同 NixOS）。声明会被
+            flake.clanVarsOnlyMachines.<机器> 搬进同名的假 clan 机器，droid 自己只是
+            登记，不参与生成或解密。
+          '';
+        };
+      };
+
       flake.clan.machines = lib.mapAttrs (name: cfg: {
         imports = [
           fakeMachineBase

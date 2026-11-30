@@ -44,6 +44,10 @@
 
       flags."--no-config" = false;
 
+      # 注意：API key / token 不在这里。它们是 clan shared vars，由
+      # modules/features/api-keys.nix 声明 sops template，再用
+      # `wrappers.fish.shellInit = lib.mkBefore "…source <path>…";` 加到各 class
+      # 的 fish 配置里（那段带 `test -r`，解不出秘密的机器静默跳过）。
       shellInit = ''
         set -gx FZF_DEFAULT_OPTS_FILE ${./fzfrc}
 
@@ -57,18 +61,6 @@
         set -gx EDITOR nvim
 
         fish_add_path -g -m /etc/profiles/per-user/$USER/bin ~/.local/bin ~/.local/state/nix/profile/bin /run/wrappers/bin /run/current-system/sw/bin /nix/var/nix/profiles/default/bin "$PNPM_HOME/bin" ~/.cargo/bin /opt/homebrew/bin /opt/homebrew/sbin
-
-        set -l wrapped_fish_runtime_dir $XDG_RUNTIME_DIR
-        if test -z "$wrapped_fish_runtime_dir"
-            set wrapped_fish_runtime_dir /tmp
-        end
-        set -l wrapped_fish_load_secrets $wrapped_fish_runtime_dir/wrapped-fish/load-secrets.fish
-
-        if test -f $wrapped_fish_load_secrets
-            source $wrapped_fish_load_secrets
-        else
-            refresh-secrets
-        end
       '';
 
       interactiveShellInit = lib.concatStringsSep "\n" (
@@ -85,56 +77,12 @@
       );
 
       shellFunctions =
-        (lib.mapAttrs' (
+        lib.mapAttrs' (
           name: _:
           lib.nameValuePair (lib.removeSuffix ".fish" name) {
             body = builtins.readFile ./functions/${name};
           }
-        ) functionFiles)
-        // {
-          refresh-secrets = {
-            modifiers.description = "重新解密 sops secrets 并生成 load-secrets.fish 缓存";
-            body = ''
-              set -l runtime_dir /tmp
-              if test -n "$XDG_RUNTIME_DIR"
-                  set runtime_dir $XDG_RUNTIME_DIR
-              end
-              set -l out_dir $runtime_dir/wrapped-fish
-              set -l out_file $out_dir/load-secrets.fish
-
-              if not command mkdir -p $out_dir
-                  echo "refresh-secrets: 无法创建目录 $out_dir" >&2
-                  return 1
-              end
-
-              # 先写临时文件，成功后再原子替换，避免解密失败留下不完整的缓存。
-              set -l tmp_file (command mktemp $out_dir/load-secrets.XXXXXX)
-              if test -z "$tmp_file"
-                  echo "refresh-secrets: 无法在 $out_dir 创建临时文件" >&2
-                  return 1
-              end
-
-              set -l secrets_json (${lib.getExe pkgs.sops} decrypt --output-type json ${./secrets.yaml})
-              or begin
-                  echo "refresh-secrets: sops 解密失败，保留旧的 $out_file" >&2
-                  command rm -f $tmp_file
-                  return 1
-              end
-
-              if not printf '%s\n' $secrets_json | ${lib.getExe pkgs.jq} -r 'to_entries[] | "set -gx \(.key) \(.value | @sh)"' > $tmp_file
-                  echo "refresh-secrets: 生成 fish 代码失败，保留旧的 $out_file" >&2
-                  command rm -f $tmp_file
-                  return 1
-              end
-
-              command chmod 600 $tmp_file
-              command mv -f $tmp_file $out_file
-              echo "refresh-secrets: 已更新 $out_file"
-
-              source $out_file
-            '';
-          };
-        };
+        ) functionFiles;
     };
 
   # Home Manager 入口：装进 home profile（home.packages）。
