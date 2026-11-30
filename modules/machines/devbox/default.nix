@@ -1,5 +1,17 @@
 { self, ... }:
 {
+  # devbox 在 clan 眼里是一台「假机器」：它自己不是 NixOS/darwin，但 clan 的 vars
+  # 需要一台机器承载 generator 元数据（machineClass 只有 nixos/darwin）。假机器只
+  # 负责生成/授权，永不构建、永不部署（护栏见 modules/features/clan-vars.nix）。
+  #
+  # 这里不需要重复任何 generator：它们和 NixOS 上的写法一样，直接写在消费它的
+  # sysModule 里（modules/services/{niks3-work,harmonia,gitea-runner-work}.nix、
+  # modules/system/nix-access-token.nix），本文件只声明「devbox 是假机器」以及
+  # 从哪个 perSystem 配置里读那些声明。
+  flake.clanVarsOnlyMachines.devbox = {
+    system = "x86_64-linux";
+  };
+
   perSystem =
     {
       mkSystemManagerConfig,
@@ -11,9 +23,13 @@
           (with self.sysModules; [
             full
             sops
-            harmonia
             work
             gitea-work
+            # 下面四个是 devbox 的服务；每个 secret 的 generator 就写在对应服务
+            # 模块里（harmonia → nix-sign，niks3-work → niks3，
+            # gitea-runner-work → gitea token，nix-access-token → github token），
+            # 上面那台假机器会把它们搬进 clan（见 modules/features/clan-vars.nix）。
+            harmonia
             gitea-runner-work
             niks3-work
             nix-access-token
@@ -21,6 +37,11 @@
             pull-deploy
           ])
           ++ [
+            # devbox 能解的 clan vars secret：凡是 clan 把 devbox 标记成 recipient
+            # 的都自动挂进来（判断标准和 clan 自己一致：secret 目录下有 machines/devbox
+            # symlink）。generator 声明在各自的消费模块里（见上面模块列表的注释），
+            # 机制见 modules/features/clan-vars.nix。
+            { sops.secrets = self.lib.clanVars.sopsSecretsFor "devbox"; }
             (
               {
                 config,
@@ -30,7 +51,6 @@
               }:
               let
                 username = "yangrui.0";
-                home = "/home/${username}";
 
                 # 内网出口代理：runner 从 github 拉 action 仓库超时，要让 runner 进程
                 # （以及它 fork 出去的 git/node）走这个代理。
@@ -73,8 +93,20 @@
                 };
 
                 sops = {
-                  age.keyFile = "${home}/.config/sops/age/keys.txt";
-                  defaultSopsFile = ./secrets.yaml;
+                  # 所有 secret 都是 clan vars（vars/…/secret，见下面的 sops.secrets），
+                  # devbox 是这些文件的 recipient，所以只需要一把能解密它们的 key：
+                  # 自己的机器 key（已经投好），不再需要 admin key。
+                  #
+                  # 机器 key 从哪来：在 clan 眼里 devbox 是一个（假）NixOS 机器
+                  # （generator 由各消费模块声明），第一次
+                  # `clan vars set/generate devbox` 会写出
+                  #   sops/machines/devbox/key.json     公钥（recipient）
+                  #   sops/secrets/devbox-age.key       私钥（只加密给 admin，作为备份）
+                  # system-manager 没有 `clan vars upload`，所以私钥是手工投的：
+                  #   sops -d sops/secrets/devbox-age.key/secret |
+                  #     ssh devbox 'sudo install -D -m0400 /dev/stdin /var/lib/sops-devbox/key.txt'
+                  # 换过机器 / 重装后重做这一步即可（公钥不变，不需要重加密任何 secret）。
+                  age.keyFile = "/var/lib/sops-devbox/key.txt";
                 };
 
                 # nix-daemon 的 /etc/systemd/system/nix-daemon.service 是官方安装脚本放的

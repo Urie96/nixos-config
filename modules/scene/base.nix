@@ -46,6 +46,9 @@
 
   flake.sysModules.base = {
     imports = with self.sysModules; [
+      # 声明 clan.core.vars.generators 这个 option（服务模块里照 NixOS 的写法声明
+      # generator，非 clan 机器的假机器会把它们搬进 clan）。见 modules/features/clan-vars.nix
+      clan-vars
       home
       common
       sshd

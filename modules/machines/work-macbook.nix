@@ -40,10 +40,11 @@
 
       homebrew.casks = [ "feishu" ];
 
-      sops = {
-        age.keyFile = "/Users/${config.my.mainUser.name}/.config/sops/age/keys.txt";
-        secrets.gitea-runner-token.sopsFile = ./devbox/secrets.yaml;
-      };
+      # work Gitea 的 runner token 走 clan vars（generator 声明在
+      # modules/services/gitea-runner-work.nix，和 devbox 共用一份）；
+      # sops.secrets 由那个模块统一声明。admin key 只临时用着，
+      # 之后可以换成 work-macbook 自己的机器 key。
+      sops.age.keyFile = "/Users/${config.my.mainUser.name}/.config/sops/age/keys.txt";
 
       # `clan machines update` 不带机器名时跳过它，
       clan.core.deployment.requireExplicitUpdate = true;

@@ -1,4 +1,5 @@
 {
+  self,
   lib,
   ...
 }:
@@ -23,6 +24,26 @@ let
   # sops.secrets 里的 key 就是这个名字。
   tokenSecret = "vars/shared/${generatorName}/${tokenFile}";
 
+  # 生成器声明本身。NixOS / darwin 机器通过 mkAccessToken 的 imports 引入，
+  # devbox 的 sysModules 分支（本文件末尾）也 import 这一份 —— 非 clan 机器只有
+  # 声明 generator 才能当 recipient，而共享 generator 的定义必须每处完全一致，
+  # 所以只能有一份。
+  #
+  # 为什么用 prompt 而不是 script：token 是人从 GitHub 上生成的，没法派生。
+  # type = hidden 让输入不回显；persist = true 把值存进 vars/（sops 加密、
+  # 提交进 git），之后部署复用，不用每台机器再输一遍。
+  varsModule = {
+    clan.core.vars.generators.${generatorName} = {
+      # 同一个 GitHub 账号的 token，所有机器共用一份。
+      share = true;
+      prompts.${tokenFile} = {
+        type = "hidden";
+        persist = true;
+        description = "GitHub PAT（不需要任何 scope，只用来抬高 api.github.com 的匿名限额）";
+      };
+    };
+  };
+
   # 两端共用的模块体。permissions 是 sops 模板文件（include 进 nix.conf 的那份）
   # 的 mode/group。
   mkAccessToken =
@@ -34,21 +55,10 @@ let
       hasToken = config.sops.secrets ? ${tokenSecret};
     in
     {
-      # 生成器定义必须两端（nixos / darwin）完全一致：clan CLI 会对比共享生成器的
-      # share/dependencies/prompts/validationHash/files，定义漂了直接报错。
-      #
-      # 为什么用 prompt 而不是 script：token 是人从 GitHub 上生成的，没法派生。
-      # type = hidden 让输入不回显；persist = true 把值存进 vars/（sops 加密、
-      # 提交进 git），之后部署复用，不用每台机器再输一遍。
-      clan.core.vars.generators.${generatorName} = {
-        # 同一个 GitHub 账号的 token，所有机器共用一份。
-        share = true;
-        prompts.${tokenFile} = {
-          type = "hidden";
-          persist = true;
-          description = "GitHub PAT（不需要任何 scope，只用来抬高 api.github.com 的匿名限额）";
-        };
-      };
+      # 生成器定义抽成下面的 varsModule，四个使用方（nixos / darwin / devbox 的
+      # sysModules）都 import 同一份 —— 定义必须完全一致，clan CLI 会对比共享
+      # 生成器的 share/dependencies/prompts/validationHash/files，漂了直接报错。
+      imports = [ varsModule ];
 
       sops.templates.${renderedFile} = lib.mkIf hasToken (
         {
@@ -84,29 +94,37 @@ in
   };
 
   # ── system-manager（devbox）─────────────────────────────────────────────
-  # devbox 不是 clan 机器，没有 clan vars，所以这里单独走 sops.secrets：
-  # token 存在 modules/machines/devbox/secrets.yaml 里。
+  # devbox 也用同一个 GitHub token：生成端 import varModule（和真机器同一份，
+  # 这样 devbox 的假机器把 generators 搬进 clan 后它就是 recipient）；
+  # sops.secrets 由 modules/machines/devbox/default.nix 的 helper 统一声明，
+  # 这里只引 placeholder。
   #
   # 用共享组而不是给主用户：gitea runner 是 DynamicUser（运行时才分配 uid/gid），
   # 只能通过 SupplementaryGroups 加入静态组。
-  flake.sysModules.nix-access-token = { config, ... }: {
-    sops.secrets = {
-      github-token-rate-limit = { };
-    };
+  flake.sysModules.nix-access-token =
+    { config, ... }:
+    let
+      devboxTokenSecret = "vars/shared/${generatorName}/${tokenFile}";
+    in
+    {
+      imports = [ varsModule ];
 
-    nix.extraOptions = ''
-      !include ${config.sops.templates.nixAccessTokens.path}
-    '';
-
-    users.groups.nix-tokens = { };
-    users.users.${config.my.mainUser.name}.extraGroups = [ "nix-tokens" ];
-
-    sops.templates.nixAccessTokens = {
-      mode = "0440";
-      group = "nix-tokens";
-      content = ''
-        access-tokens = github.com=${config.sops.placeholder.github-token-rate-limit}
+      # nix.conf 没有 `access-tokens-file`（NixOS/nix#6536 还开着），只能 !include
+      # 一个文件；而这份文件必须能被跑 nix 的普通用户读到，所以给静态组 nix-tokens
+      # 0440，而不是 0400 root。
+      nix.extraOptions = ''
+        !include ${config.sops.templates.${renderedFile}.path}
       '';
+
+      users.groups.nix-tokens = { };
+      users.users.${config.my.mainUser.name}.extraGroups = [ "nix-tokens" ];
+
+      sops.templates.${renderedFile} = {
+        mode = "0440";
+        group = "nix-tokens";
+        content = ''
+          access-tokens = github.com=${config.sops.placeholder.${devboxTokenSecret}}
+        '';
+      };
     };
-  };
 }
