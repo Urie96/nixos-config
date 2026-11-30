@@ -47,10 +47,6 @@ let
       generator = "minimax-cn-api-key";
       file = "key";
     };
-    MODELHUB_API_KEY = {
-      generator = "modelhub-api-key";
-      file = "key";
-    };
     MOONSHOT_API_KEY = {
       generator = "moonshot-api-key";
       file = "key";

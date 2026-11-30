@@ -41,7 +41,7 @@
     }:
     let
       home = config.user.home;
-      keyFile = "${home}/.config/sops/age/keys.txt";
+      keyFile = "${home}/.local/state/sops/key.txt"; # clan secrets get nix-on-droid-age.key
       stateDir = "${home}/.local/state/sops";
     in
     {
