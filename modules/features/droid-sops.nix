@@ -7,7 +7,7 @@
 # modules/machines/nix-on-droid.nix 里关于 uid 的注释）。
 #
 # 但 HM 模块的触发器只有 systemd user unit 和 launchd，所以这里：
-#   · 关掉它生成的 systemd unit（droid 上只会留一堆死文件）和那段 systemctl 调用；
+#   · 关掉 HM 的 systemd 模块（不生成那堆死 unit）和那段 systemctl 调用；
 #   · 自己跑它生成的那个脚本 —— `systemd.user.services.sops-nix.Service.ExecStart`
 #     就是 sops-nix 的 `writeShellScript "sops-nix-user"`，里面已经包含
 #     age-keygen（generateKey）+ `sops-install-secrets -ignore-passwd <manifest>`。
@@ -79,7 +79,14 @@
             # 以后给 droid 单独加 generator 时不用再碰消费方的模块。
             sops.secrets = self.lib.clanVars.sopsSecretsFor "nix-on-droid";
 
-            systemd.user.services.sops-nix.enable = false;
+            # HM 这边 systemd.user.services.<name> 已经没有单服务的 `enable` 选项了
+            # （整个 unit 变成自由格式的 systemd 段，再写 `enable` 会报
+            # "not of type attribute set of ..."），只能整块关掉 systemd 模块。
+            # droid 上本来就没有 systemd：这样既不生成 $XDG_CONFIG_HOME/systemd/user
+            # 下的死 unit，也不跑 reloadSystemd 那条 `systemctl --user` activation。
+            # sops-nix 的 unit 定义（Service.ExecStart）仍留在 config 里，上面的
+            # sopsScript 照样能取到。
+            systemd.user.enable = lib.mkForce false;
             home.activation.sops-nix = lib.mkForce "";
 
             home.activation."sops-install" = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
