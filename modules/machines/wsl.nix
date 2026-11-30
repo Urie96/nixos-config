@@ -57,6 +57,21 @@ in
       # 平台得自己钉住。ARM 版 Windows 上的 WSL 要改成 aarch64-linux。
       nixpkgs.hostPlatform = "x86_64-linux";
 
+      # WSL 的 /init 会把 Windows 的 PATH 注入进来（wsl.conf 里的
+      # [interop] appendWindowsPath），但这份 env 活不到 shell：nixos-wsl 用
+      # shadow 的 login 起 logind 会话，login/PAM 会把环境重建成 NixOS 那一套。
+      # 结果会话里既没有 /mnt/c/Windows/System32，也没有 WSL_INTEROP，
+      # cmd.exe / reg.exe 只能写完整路径。
+      # nixos-wsl 的 split-path（也在 extraInit 里）是拿会话自己的 $PATH 去拆，
+      # 它看到的已经是空的（`WSLPATH=`），补不回来。所以这里显式补一条，
+      # 用 mkAfter 排在 split-path 之后，免得刚补上就被它挪进 WSLPATH。
+      #
+      # 补进 PATH 之后也得写 `.exe`：Linux 查找可执行文件不做 PATHEXT 补全，
+      # `reg` 找的是名字叫 reg 的文件，不是 reg.exe（binfmt 只认文件魔数）。
+      environment.extraInit = lib.mkAfter ''
+        export PATH="/mnt/c/Windows/System32:$PATH"
+      '';
+
       environment.systemPackages = [ inputs'.clan-core.packages.default ];
 
       system.stateVersion = "26.11";

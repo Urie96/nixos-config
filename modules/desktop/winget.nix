@@ -47,6 +47,9 @@
         # "Baidu.BaiduNetdisk" = machine;
         # "Tencent.TIM" = machine;
         # "Tencent.WeChat" = machine;
+        "Playnite.Playnite" = { };
+        "xfangfang.Wiliwili" = { };
+        "XBMCFoundation.Kodi" = { };
       };
     };
 }
