@@ -278,7 +278,6 @@
           };
           "com.apple.DiskUtility".DUDebugMenuEnabled = true; # Enable the debug menu in Disk Utility
           "com.apple.DiskUtility".advanced-image-options = true;
-          "com.apple.QuickTimePlayerX".MGPlayMovieOnOpen = true; # Auto-play videos when opened with QuickTime Player
           "com.apple.appstore".WebKitDeveloperExtras = true; # Enable the WebKit Developer Tools in the Mac App Store
           "com.google.Chrome" = {
             AppleEnableSwipeNavigateWithScrolls = false; # Disable the all too sensitive backswipe on trackpads

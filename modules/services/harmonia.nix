@@ -44,28 +44,30 @@
         };
       };
     };
-
   flake.sysModules.harmonia =
     { config, ... }:
-    let
-      harmoniaModulePath = "${self.inputs.nixpkgs.outPath}/nixos/modules/services/networking/harmonia.nix";
-    in
     {
-      imports = [ harmoniaModulePath ];
+      # system-manager 没有 harmonia 模块，直接用 nixpkgs 的 NixOS 模块。
+      imports = [ "${self.inputs.nixpkgs.outPath}/nixos/modules/services/networking/harmonia.nix" ];
 
-      sops.secrets.nix-sign = { };
-
-      services.harmonia.cache = {
-        enable = true;
-        signKeyPaths = [ config.sops.secrets.nix-sign.path ];
-        settings.priority = 30;
+      # 生成端：和 NixOS 上的 clan 写法一样，写在消费它的模块里。
+      # devbox 的假机器会把这段声明搬进 clan（见 modules/machines/devbox/default.nix）。
+      # 内容是 `<key-name>:<base64-secret>`，对应公钥 `devbox-1:…`；harmonia 用它给
+      # narinfo 签名，niks3 也用它签（modules/services/niks3-work.nix）。它是 devbox
+      # 本机的 key（和共享的 cache.lubui.com-1 不是同一把），换 key = 所有信任
+      # devbox-1 的客户端失效，所以只按值迁移，不重新生成。
+      clan.core.vars.generators.nix-sign.prompts.secret = {
+        type = "hidden";
+        persist = true;
+        description = "devbox 缓存签名私钥（<name>:<base64>，公钥 devbox-1:EHo6uXsF6SnbTmjmnB4CWua3VGrLeaI5PFVBPwkWPAE=）";
       };
 
-      # 私钥生成命令（生成后保留 pub，删除 secret 前记得备份）：
-      #   sudo mkdir -p -m 0700 /var/lib/harmonia
-      #   sudo nix-store --generate-binary-cache-key devbox-1 \
-      #     /var/lib/harmonia/harmonia.secret /var/lib/harmonia/harmonia.pub
-      # devbox 当前实际安装的公钥（其他机器拉取此缓存时信任它）：
-      #   devbox-1:EHo6uXsF6SnbTmjmnB4CWua3VGrLeaI5PFVBPwkWPAE=
+      # 消费端：harmonia 是 DynamicUser + LoadCredential（systemd 以 root 读文件），
+      # 所以签名私钥 owner = niks3（niks3 服务要读）也不影响它。
+      services.harmonia.cache = {
+        enable = true;
+        signKeyPaths = [ config.sops.secrets."vars/per-machine/devbox/nix-sign/secret".path ];
+        settings.priority = 30;
+      };
     };
 }
