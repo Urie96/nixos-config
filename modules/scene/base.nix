@@ -77,6 +77,8 @@
       sops
       # 共享 API key：sops.secrets/templates 在 HM 里，fish hook 在 droid 层
       api-keys
+      # GitHub token（access-tokens）同理：模板在 HM 里，!include 在 droid 层
+      nix-access-token
       common
       sshd
       fish

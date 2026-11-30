@@ -127,4 +127,51 @@ in
         '';
       };
     };
+
+  # ── nix-on-droid ───────────────────────────────────────────────────────
+  # droid 的 sops 选项在 Home Manager 里（见 modules/features/droid-sops.nix），所以
+  # 模板在 HM 里声明、`!include` 在 droid 层（nix-on-droid 的 `nix.extraOptions`
+  # 落进 chroot 的 /etc/nix/nix.conf）。
+  #
+  # 和 NixOS/darwin 不同，这里不需要组：userMode 下文件就归 app 用户所有，而跑 nix 的
+  # 也是同一个用户，0400 即可（HM 模板的默认 mode 就是 0400）。
+  flake.droidModules.nix-access-token =
+    { config, lib, ... }:
+    let
+      home = config.user.home;
+
+      # 落点跟 api-keys / droid-sops 一致（HM 模板默认在 xdg.configHome 下，显式改到
+      # state；droid 上没有可写的 /run、/var）。
+      renderedPath = "${home}/.local/state/sops/secrets/rendered/${renderedFile}";
+
+      # token 还没生成 / droid 还不是 recipient 时整个模块保持沉默，机器照旧用匿名
+      # 限额（判断标准和 clan 一致：secret 目录下有 machines/nix-on-droid symlink）。
+      hasToken = self.lib.clanVars.for "nix-on-droid" ? ${tokenSecret};
+    in
+    {
+      # 生成端声明：共享 generator 的定义只能有一份（和 NixOS/darwin/devbox 同一份），
+      # droid 的假机器会把它搬进 clan，于是 `clan vars fix nix-on-droid` 能把它加成
+      # recipient。
+      imports = [ varsModule ];
+
+      home-manager.sharedModules = [
+        (
+          { config, ... }:
+          {
+            # sops.secrets 由 droid-sops.nix 统一声明（sopsSecretsFor "nix-on-droid"）。
+            sops.templates.${renderedFile} = lib.mkIf hasToken {
+              path = renderedPath;
+              content = ''
+                access-tokens = github.com=${config.sops.placeholder.${tokenSecret}}
+              '';
+            };
+          }
+        )
+      ];
+
+      # `!` 前缀：首次 activation 时 sops 还没解出文件，nix.conf 的校验不能因此失败。
+      nix.extraOptions = lib.optionalString hasToken ''
+        !include ${renderedPath}
+      '';
+    };
 }
