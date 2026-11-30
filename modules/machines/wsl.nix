@@ -31,6 +31,8 @@ in
       ]
       ++ (with self.nixosModules; [ full ]);
 
+      clan.core.deployment.requireExplicitUpdate = true;
+
       my.mainUser.name = "urie";
 
       wsl = {
