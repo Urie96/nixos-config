@@ -40,11 +40,27 @@
 
       homebrew.casks = [ "feishu" ];
 
-      # work Gitea 的 runner token 走 clan vars（generator 声明在
-      # modules/services/gitea-runner-work.nix，和 devbox 共用一份）；
-      # sops.secrets 由那个模块统一声明。admin key 只临时用着，
-      # 之后可以换成 work-macbook 自己的机器 key。
-      sops.age.keyFile = "/Users/${config.my.mainUser.name}/.config/sops/age/keys.txt";
+      # sops 的 key 用 work-macbook 自己的机器 key（不再是 admin key）：
+      #
+      #   · 它要解的 secret 全是 clan vars（gitea runner token、GitHub PAT），
+      #     「clanCore/vars/secret/sops」会给这台机器自动声明成 sops.secrets，
+      #     而这两个 var 文件的 recipient 里已经有 work-macbook 的公钥
+      #     （sops/machines/work-macbook/key.json）—— `clan vars fix work-macbook`
+      #     可以随时相齐。
+      #   · 私钥备份在仓库里：sops/secrets/work-macbook-age.key（只加密给 admin）。
+      #   · 路径不写：clan 的 vars/sops 模块发现上面那个备份存在时，默认就是
+      #     「/var/lib/sops-nix/key.txt」（和 `clan vars upload` 上传的位置一致）。
+      #
+      # 首次迁移（在本机跑，admin key 可用）：
+      #   sops -d sops/secrets/work-macbook-age.key/secret > /tmp/work-macbook.key
+      #   scp /tmp/work-macbook.key <mac>:/tmp/ && rm /tmp/work-macbook.key
+      #   ssh <mac> 'sudo install -D -m0400 -o root -g wheel /tmp/work-macbook.key /var/lib/sops-nix/key.txt && rm /tmp/work-macbook.key'
+      # 之后上 Mac 执行 darwin-rebuild switch（sops-install-secrets 会用那把 key 解密），
+      # 确认无误就可以删掉 Mac 上的 admin key：
+      #   sudo rm /Users/${config.my.mainUser.name}/.config/sops/age/keys.txt
+      #
+      # 注意：key 必须先投放到位再 switch，否则 activation 里的 sops-install-secrets
+      # 解不出 secret，/run/secrets/rendered/gitea-runner-token.env 缺失 → runner 起不来。
 
       # `clan machines update` 不带机器名时跳过它，
       clan.core.deployment.requireExplicitUpdate = true;

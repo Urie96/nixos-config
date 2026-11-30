@@ -102,11 +102,15 @@
                   # `clan vars set/generate devbox` 会写出
                   #   sops/machines/devbox/key.json     公钥（recipient）
                   #   sops/secrets/devbox-age.key       私钥（只加密给 admin，作为备份）
-                  # system-manager 没有 `clan vars upload`，所以私钥是手工投的：
+                  #
+                  # 路径用上 clan 的约定（`clan.core.vars.sops.secretUploadDirectory`
+                  # 默认 /var/lib/sops-nix），和真 clan 机器（work-macbook 等）一致；
+                  # 区别只是真机器能用 `clan vars upload` 自动推，system-manager 只能
+                  # 手工投（任意一台能读到 sops/secrets/devbox-age.key 的机器）：
                   #   sops -d sops/secrets/devbox-age.key/secret |
-                  #     ssh devbox 'sudo install -D -m0400 /dev/stdin /var/lib/sops-devbox/key.txt'
-                  # 换过机器 / 重装后重做这一步即可（公钥不变，不需要重加密任何 secret）。
-                  age.keyFile = "/var/lib/sops-devbox/key.txt";
+                  #     ssh devbox 'sudo install -D -m0400 /dev/stdin /var/lib/sops-nix/key.txt'
+                  # 换机器 / 重装后重做这一步即可（公钥不变，不需要重加密任何 secret）。
+                  age.keyFile = "/var/lib/sops-nix/key.txt";
                 };
 
                 # nix-daemon 的 /etc/systemd/system/nix-daemon.service 是官方安装脚本放的
