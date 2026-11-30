@@ -97,4 +97,6 @@
 
     };
   };
+
+  perSystem = { inputs', ... }: { packages.clan = inputs'.clan-core.packages.default; };
 }
