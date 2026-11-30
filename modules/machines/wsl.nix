@@ -40,6 +40,12 @@ in
         # user.nix 把 urie 钉在 uid 1000，而 nixos-wsl 会按 defaultUser 建一个
         # uid 1000 的用户（默认叫 "nixos"），两边不统一会撞 uid。跟着主用户走。
         defaultUser = config.my.mainUser.name;
+
+        # 不要 WSL 自动把 Windows 的 PATH 注入进来（下面自己补一条）。
+        # includePath 是 nixos-wsl 侧的一半：split-path 把 $PATH 里 /mnt 开头的
+        # 拆进 WSLPATH，开启时再原样塞回 PATH。两边一起关，PATH 只由本文件决定。
+        interop.includePath = false;
+        wslConf.interop.appendWindowsPath = false;
       };
 
       # eth0 的地址和默认路由是 WSL 自己配的（NAT 模式下由 Windows 侧的 DHCP
@@ -57,16 +63,26 @@ in
       # 平台得自己钉住。ARM 版 Windows 上的 WSL 要改成 aarch64-linux。
       nixpkgs.hostPlatform = "x86_64-linux";
 
-      # WSL 的 /init 会把 Windows 的 PATH 注入进来（wsl.conf 里的
-      # [interop] appendWindowsPath），但这份 env 活不到 shell：nixos-wsl 用
-      # shadow 的 login 起 logind 会话，login/PAM 会把环境重建成 NixOS 那一套。
-      # 结果会话里既没有 /mnt/c/Windows/System32，也没有 WSL_INTEROP，
-      # cmd.exe / reg.exe 只能写完整路径。
-      # nixos-wsl 的 split-path（也在 extraInit 里）是拿会话自己的 $PATH 去拆，
-      # 它看到的已经是空的（`WSLPATH=`），补不回来。所以这里显式补一条，
-      # 用 mkAfter 排在 split-path 之后，免得刚补上就被它挪进 WSLPATH。
+      # 显式补一条 Windows 目录，替代 WSL 的自动注入（上面已经关掉）。
       #
-      # 补进 PATH 之后也得写 `.exe`：Linux 查找可执行文件不做 PATHEXT 补全，
+      # 关掉的理由有两层：
+      # 1. 自动注入只到得了 `/init` 直接 exec 的那个进程。走 systemd 的会话
+      #    （sshd、login、systemd --user → herdr-core → fish）拿到的 env 来自
+      #    PID 1，而 PID 1 的 PATH 里一条 /mnt 都没有（WSL 只翻译给会话进程，
+      #    不给开机进程）。同一台机器上就有两种 PATH，取决于你怎么进。
+      # 2. 那份 PATH 本身是脏的：Windows 侧的 PATH 把 System32 写了两遍
+      #    （C:\Windows\system32 和 C:\WINDOWS\system32），NTFS 不区分大小写
+      #    而 Linux 区分，WSL 又逐条原样翻译，于是 PATH 里出现三个指向同一个
+      #    inode 的 reg.exe，整条 PATH 49 条。
+      #
+      # 代价：Windows 侧其它 bin（winget、scoop shims、npm 全局等）不在 PATH
+      # 上了，要用就写全路径，例如
+      #   '/mnt/c/Users/urie9/AppData/Local/Microsoft/WindowsApps/winget.exe'
+      #
+      # 用 mkAfter 是为了排在 nixos-wsl 的 split-path 那行之后（它也从 extraInit
+      # 注入），免得补进去的目录立刻被它挪进 WSLPATH。
+      #
+      # 补进 PATH 之后也仍然要写 `.exe`：Linux 查找可执行文件不做 PATHEXT 补全，
       # `reg` 找的是名字叫 reg 的文件，不是 reg.exe（binfmt 只认文件魔数）。
       environment.extraInit = lib.mkAfter ''
         export PATH="/mnt/c/Windows/System32:$PATH"
