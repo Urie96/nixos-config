@@ -72,6 +72,10 @@
               hw-address = "9c:cc:1:c6:d0:40"; # sms wifi
               ip-address = "192.168.2.12";
             }
+            {
+              hw-address = "3c:e9:f7:5f:2a:b2"; # win11 wifi
+              ip-address = "192.168.2.13";
+            }
           ];
           subnet = "192.168.2.0/24";
         }

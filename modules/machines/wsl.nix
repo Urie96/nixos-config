@@ -11,7 +11,7 @@ let
   windowsPkgs = inputs.nixpkgs.legacyPackages.x86_64-linux;
 in
 {
-  clan.inventory.machines.wsl.deploy.targetHost = "urie@192.168.2.136";
+  clan.inventory.machines.wsl.deploy.targetHost = "urie@192.168.2.13";
 
   # Windows 上的 WSL2 发行版。没有可部署的 SSH 目标：进 WSL 后自己
   # `nixos-rebuild switch --flake .#wsl`（需要先 `git add` 这个文件）。
@@ -106,17 +106,19 @@ in
   # 字体、herdr-app 的 settings/keys、Windows 侧哪些程序（winget）、AutoHotkey
   # 热键仍在本仓库的 modules/desktop/{ahk,font,herdr-app,winget} 里，导出成
   # flake.windowsModules.*。
-  flake.windowsHomeConfigurations.${windowsTree} =
-    inputs.nix-windows.lib.mkWindowsHome {
-      name = windowsTree;
-      pkgs = windowsPkgs;
-      flakeRev = self.rev or self.dirtyRev or "unknown";
-      modules = with self.windowsModules; [
+  flake.windowsHomeConfigurations.${windowsTree} = inputs.nix-windows.lib.mkWindowsHome {
+    name = windowsTree;
+    pkgs = windowsPkgs;
+    flakeRev = self.rev or self.dirtyRev or "unknown";
+    modules =
+      with self.windowsModules;
+      [
         ahk
         font
         herdr-app
         winget
-      ] ++ [
+      ]
+      ++ [
         # C:\Users\urie9\.wslconfig：WSL 虚拟机本身的配置（INI），由 Windows 侧
         # 的 wsl.exe 在启动 VM 时读，跟 Linux 发行版里的任何文件无关。渲染成
         # home.file 资源（不是 activation 的一部分），所以 plan/check 能 diff 出
@@ -127,7 +129,7 @@ in
           wsl.config.wsl2.networkingMode = "mirrored";
         }
       ];
-    };
+  };
 
   # 机器范围（HKLM）的树：现在只有骨架，没有任何资源。写 HKLM 需要 stage 到
   # %ProgramFiles% 再提权一次，那部分还没实现；先把 eval 形态和 scope 断言

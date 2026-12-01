@@ -56,3 +56,32 @@ else
     vim.schedule(function() vim.cmd.colorscheme 'catppuccin-nvim' end)
   end)
 end
+
+-- clipreview.nvim：像 code review 一样在 buffer 上打注释（行 or 选区），
+-- 干完后一次性复制成一段 agent 可读的 markdown，粘到 pi / claude / codex 的对话框。
+--
+-- 包装体在 modules/wrappers/neovim/default.nix（specs.general，启动即加载），
+-- 插件自己在 plugin/clipreview.lua 里注册命令和键位，所以这里只需要追加配置。
+--
+-- 默认键位（leader 是空格，见 config/options.lua；`<leader>a` 之前没有被占用）：
+--   <leader>ac  n/x  注释当前行 / 选区（x 模式下保留精确的列范围）
+--   <leader>al  n    列出所有注释（浮动窗口：<CR> 编辑、d 删除、j/k 跳转）
+--   <leader>ay  n    把所有注释复制到剪贴板寄存器（没有 provider 的机器上是 '0'）
+--   <leader>aY  n    不复制，先把 payload 铺在 scratch buffer 里过一眼
+--   <leader>as  n/x  复制 path:line 加一段代码围栏（贴给 agent 当上下文）
+--   <leader>ai  n    只复制 path:12-20，不带注释和代码，补在你写到一半的句子里
+-- 命令行等价物：:ClipReview {comment,list,copy,preview,ref,selection,clear,export}
+Config.later(function()
+  local has_clipboard = vim.fn.has 'clipboard' == 1
+
+  require('clipreview').setup {
+    register = has_clipboard and '+' or '0',
+    scope = 'repo', -- 注释只导出当前 buffer 所在 git 仓库里的；想一次导出所有仓库改成 'all'。
+    persist = true, -- 重启后保留注释（JSON 存在 stdpath('state')/clipreview/）。默认关闭。
+    clear_after_copy = true,
+    footer = '请逐条处理上面的注释，并分别说明每条改了什么。',
+  }
+
+  -- 状态栏待发注释数量：把下面这段加到 statusline 里即可显示 "● 3"。
+  -- require('clipreview').statusline()
+end)
