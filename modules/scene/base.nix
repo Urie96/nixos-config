@@ -49,9 +49,6 @@
 
   flake.sysModules.base = {
     imports = with self.sysModules; [
-      # 声明 clan.core.vars.generators 这个 option（服务模块里照 NixOS 的写法声明
-      # generator，非 clan 机器的假机器会把它们搬进 clan）。见 modules/features/clan-vars.nix
-      clan-vars
       # 共享 API key：sysModules 侧同样只加 sops template
       api-keys
       home
@@ -70,9 +67,6 @@
 
   flake.droidModules.base = {
     imports = with self.droidModules; [
-      # 声明 clan.core.vars.generators 这个 option（droid 模块里照 NixOS 的写法声明
-      # generator，假机器会把它们搬进 clan）。见 modules/features/clan-vars.nix
-      clan-vars
       # sops-nix 的 HM 模块 + 我们自己的 activation 触发器（见该文件注释）
       sops
       # 共享 API key：sops.secrets/templates 在 HM 里，fish hook 在 droid 层

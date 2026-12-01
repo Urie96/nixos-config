@@ -14,7 +14,7 @@
 #   clan vars generate -g github-token    # 或者按 prompt 逐条输入
 #   printf '%s' '<值>' | clan vars set <机器> github-token/token
 #   clan vars fix <机器>                  # 给每台机器补 recipient
-{ self, lib, ... }:
+{ lib, ... }:
 let
   # env 名 → 凭据。`generator` 决定 vars 目录（vars/shared/<generator>/<file>/）
   # 和 sops secret 名（vars/shared/<generator>/<file>）。
@@ -210,13 +210,6 @@ in
       # （和 droid-sops.nix 里的 defaultSymlinkPath 保持一致）。
       templatePath = "${home}/.local/state/sops/secrets/rendered/${templateName}";
 
-      # 设备上能解的 clan var：判断标准和 clan 自己一致（secret 目录下有
-      # machines/nix-on-droid symlink），所以没生成过 / 还没授权的就是空集。
-      # 只用来决定 fish 的 hook 要不要加 —— 模板内容在 HM 里按
-      # config.sops.secrets 自己再筛一遍。
-      droidSecrets = lib.filterAttrs (name: _: envOf ? ${name}) (
-        self.lib.clanVars.sopsSecretsFor "nix-on-droid"
-      );
     in
     {
       # 生成端声明（会被 flake.clanVarsOnlyMachines.nix-on-droid 搬进假机器）
@@ -237,6 +230,9 @@ in
         )
       ];
 
-      wrappers.fish.shellInit = lib.mkIf (droidSecrets != { }) (lib.mkBefore (fishHook templatePath));
+      # droid-sops 现在按 generator 声明声明 sops.secrets（声明了就必须已经
+      # generate，否则构建会失败），所以模板必然存在；hook 自己带 test -r 兜底，
+      # 直接无条件加。
+      wrappers.fish.shellInit = lib.mkBefore (fishHook templatePath);
     };
 }

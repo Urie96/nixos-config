@@ -51,6 +51,7 @@
           {
             config,
             lib,
+            osConfig,
             pkgs,
             ...
           }:
@@ -77,7 +78,9 @@
             # modules/machines/devbox/default.nix 里的 helper 同一个思路：NixOS /
             # darwin 由 clan 自己按 generator 声明，droid 没有那层，所以这里补齐）。
             # 以后给 droid 单独加 generator 时不用再碰消费方的模块。
-            sops.secrets = self.lib.clanVars.sopsSecretsFor "nix-on-droid";
+            # owner/group/mode 从 generator 的 files.<file> 声明里取（droid 的
+            # generator 声明在 droid config 上，HM 里通过 osConfig 拿到）。
+            sops.secrets = self.lib.clanVars.sopsSecretsFor "nix-on-droid" osConfig.clan.core.vars.generators;
 
             # HM 这边 systemd.user.services.<name> 已经没有单服务的 `enable` 选项了
             # （整个 unit 变成自由格式的 systemd 段，再写 `enable` 会报

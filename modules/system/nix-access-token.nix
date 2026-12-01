@@ -1,5 +1,4 @@
 {
-  self,
   lib,
   ...
 }:
@@ -143,10 +142,6 @@ in
       # 落点跟 api-keys / droid-sops 一致（HM 模板默认在 xdg.configHome 下，显式改到
       # state；droid 上没有可写的 /run、/var）。
       renderedPath = "${home}/.local/state/sops/secrets/rendered/${renderedFile}";
-
-      # token 还没生成 / droid 还不是 recipient 时整个模块保持沉默，机器照旧用匿名
-      # 限额（判断标准和 clan 一致：secret 目录下有 machines/nix-on-droid symlink）。
-      hasToken = self.lib.clanVars.for "nix-on-droid" ? ${tokenSecret};
     in
     {
       # 生成端声明：共享 generator 的定义只能有一份（和 NixOS/darwin/devbox 同一份），
@@ -159,7 +154,9 @@ in
           { config, ... }:
           {
             # sops.secrets 由 droid-sops.nix 统一声明（sopsSecretsFor "nix-on-droid"）。
-            sops.templates.${renderedFile} = lib.mkIf hasToken {
+            # droid-sops 按 generator 声明声明 sops.secrets：token 没生成时构建
+            # 会直接失败（不再静默退化成匿名限额），所以这里无条件渲染。
+            sops.templates.${renderedFile} = {
               path = renderedPath;
               content = ''
                 access-tokens = github.com=${config.sops.placeholder.${tokenSecret}}
@@ -170,7 +167,7 @@ in
       ];
 
       # `!` 前缀：首次 activation 时 sops 还没解出文件，nix.conf 的校验不能因此失败。
-      nix.extraOptions = lib.optionalString hasToken ''
+      nix.extraOptions = ''
         !include ${renderedPath}
       '';
     };

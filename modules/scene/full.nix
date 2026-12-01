@@ -15,7 +15,7 @@
       fullPkgs
     ];
 
-    home-manager.users.${config.my.mainUser.name} = self.homeModules.full;
+    hm.imports = [ self.homeModules.full ];
   };
 
   flake.darwinModules.full =
@@ -44,14 +44,12 @@
         fullPkgs
       ];
 
-      home-manager.users.${config.system.primaryUser} = {
-        imports = with self.homeModules; [
-          full
-          zen-browser
-          tinycast
-          kitty
-        ];
-      };
+      hm.imports = with self.homeModules; [
+        full
+        zen-browser
+        tinycast
+        kitty
+      ];
     };
 
   flake.homeModules.full = {
@@ -74,7 +72,7 @@
       fullPkgs
     ];
 
-    home-manager.users.${config.my.mainUser.name} = self.homeModules.full;
+    hm.imports = [ self.homeModules.full ];
   };
 
   flake.droidModules.full =
@@ -92,6 +90,6 @@
         update-dns
       ];
 
-      home-manager.config = self.homeModules.full;
+      hm.imports = [ self.homeModules.full ];
     };
 }

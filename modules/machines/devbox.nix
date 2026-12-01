@@ -8,9 +8,8 @@
   # sysModule 里（modules/services/{niks3-work,harmonia,gitea-runner-work}.nix、
   # modules/system/nix-access-token.nix），本文件只声明「devbox 是假机器」以及
   # 从哪个 perSystem 配置里读那些声明。
-  flake.clanVarsOnlyMachines.devbox = {
-    system = "x86_64-linux";
-  };
+  flake.clanVarsOnlyMachines.devbox.clan.core.vars.generators =
+    self.legacyPackages.x86_64-linux.systemConfigs.devbox.config.clan.core.vars.generators;
 
   perSystem =
     {
@@ -37,11 +36,6 @@
             pull-deploy
           ])
           ++ [
-            # devbox 能解的 clan vars secret：凡是 clan 把 devbox 标记成 recipient
-            # 的都自动挂进来（判断标准和 clan 自己一致：secret 目录下有 machines/devbox
-            # symlink）。generator 声明在各自的消费模块里（见上面模块列表的注释），
-            # 机制见 modules/features/clan-vars.nix。
-            { sops.secrets = self.lib.clanVars.sopsSecretsFor "devbox"; }
             (
               {
                 config,
@@ -50,15 +44,13 @@
                 ...
               }:
               let
-                username = "yangrui.0";
-
                 # 内网出口代理：runner 从 github 拉 action 仓库超时，要让 runner 进程
                 # （以及它 fork 出去的 git/node）走这个代理。
                 proxy = "http://sys-proxy-rd-relay.byted.org:8118";
                 no_proxy = "10.37.107.28,localhost,127.0.0.1,.byted.org,.bytedance.net";
               in
               {
-                my.mainUser.name = username;
+                my.mainUser.name = "yangrui.0";
 
                 nix.settings.substituters = lib.mkForce [
                   "https://mirrors.ustc.edu.cn/nix-channels/store?priority=1"
@@ -76,6 +68,11 @@
                   machine = "devbox";
                 };
 
+                # devbox 的 clan vars secret 直接从 generator 声明算（不看 vars/ 目录）：
+                # owner/group/mode 也从 files.<file> 里取。声明了但没 generate / 没被
+                # clan vars fix 加进 recipient 时，sops-nix 会在 eval 阶段直接报错。
+                sops.secrets = self.lib.clanVars.sopsSecretsFor "devbox" config.clan.core.vars.generators;
+
                 # fish 交互式 shell 同样走这个代理。写在这里而不是 modules/wrappers/fish：
                 # `flake.wrappers.fish` 是所有机器共用的包，而 system config 里的
                 # `wrappers.fish` 是一个完整的 wrapper 子模块，features/fish.nix 又把
@@ -86,7 +83,7 @@
                   set -gx https_proxy ${proxy}
                   set -gx no_proxy ${no_proxy}
                 '';
-                home-manager.users.${username}.programs.ssh.settings."code.byted.org" = {
+                hm.programs.ssh.settings."code.byted.org" = {
                   IdentityFile = "~/.ssh/id_ed25519";
                   IdentitiesOnly = "yes";
                   User = "git";

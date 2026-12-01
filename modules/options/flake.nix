@@ -84,4 +84,51 @@ in
     description = "system-manager modules, keyed by module name.";
   };
 
+  options.flake.clanVarsOnlyMachines = lib.mkOption {
+    type = lib.types.attrsOf (
+      lib.types.submodule {
+        freeformType = lib.types.attrs;
+      }
+    );
+    default = { };
+    description = ''
+      只在 clan 里用来生成/授权 vars 的「假机器」：键是机器名（= clan 机器名 =
+      真实机器自己的名字），值是这台假 NixOS 机器的模块片段，最终变成
+      `clan.machines.<名字>`。
+
+      机器文件通常只写「声明在哪」：
+
+        flake.clanVarsOnlyMachines.devbox.clan.core.vars.generators =
+          self.legacyPackages.x86_64-linux.systemConfigs.devbox.config
+            .clan.core.vars.generators;
+
+      （droid 则是 `self.legacyPackages.aarch64-linux.nixOnDroidConfigurations...`。）
+      这里显式写 system 只是指出 perSystem 输出的位置，和 generator 脚本用哪个
+      `pkgs` 无关 —— 脚本用的是假机器的 `nixpkgs.hostPlatform`（默认
+      x86_64-linux = 跑 clan 的机器）。
+
+      generator 声明本身和 NixOS 一样写在**消费它的 sysModule / droidModule** 里：
+
+        flake.sysModules.niks3-work = { config, ... }: {
+          clan.core.vars.generators.niks3.prompts.access-key = { ... };
+          services.niks3 = { ... };
+        };
+
+      `modules/features/clan-vars.nix` 把声明原样搬进假机器，并补齐全套样板
+      （inventory、tags 排除、NixOS 断言占位、requireExplicitUpdate）—— 假机器
+      永远不会被构建或部署。
+
+      `share = false`（默认）→ `vars/per-machine/<机器>/…`，`share = true` →
+      `vars/shared/…`。生成 / 轮换：`clan vars generate <机器> [-g <名字>]`；
+      新加入一个别人已声明的共享 generator 后跑 `clan vars fix <机器>`。
+      消费侧（sops path）用 `self.lib.clanVars.sopsSecretsFor`。
+    '';
+    example = lib.literalExpression ''
+      {
+        devbox.clan.core.vars.generators =
+          self.legacyPackages.x86_64-linux.systemConfigs.devbox.config.clan.core.vars.generators;
+      }
+    '';
+  };
+
 }
