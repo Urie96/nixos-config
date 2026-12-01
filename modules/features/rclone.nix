@@ -75,13 +75,10 @@ in
 
   # Home Manager 入口：装进 home profile，配置由 programs.rclone 管。
   #
-  # secret 的来源跟 sops 装在哪一层走：
-  #   · NixOS / nix-darwin：sops-nix 在系统层 → osConfig.sops.secrets
-  #   · nix-on-droid：只有 HM 模块（modules/features/droid-sops.nix）→
-  #     HM 自己的 config.sops.secrets（顶层 config 里没有 sops）
+  # secret 一律读系统层（`osConfig.sops`）：NixOS / darwin / system-manager 是
+  # sops-nix 自己的选项，droid 是 modules/features/droid-sops.nix 提供的薄壳。
   flake.homeModules.rclone =
     {
-      config,
       osConfig,
       lib,
       ...
@@ -91,8 +88,7 @@ in
         enable = true;
         remotes =
           let
-            sopsSecrets = if osConfig ? sops then osConfig.sops.secrets else config.sops.secrets;
-            secPath = gen: file: sopsSecrets."vars/shared/${gen}/${file}".path;
+            secPath = gen: file: osConfig.sops.secrets."vars/shared/${gen}/${file}".path;
           in
           {
             openlist = {
