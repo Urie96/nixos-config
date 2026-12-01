@@ -10,6 +10,7 @@
 # owner 直接写在 generator 的 files.<file>.owner 上：NixOS/darwin 由 clan 搬进
 # sops.secrets，devbox 由 self.lib.clanVars.sopsSecretsFor 搬。所以 secret 本体
 # （/run/secrets/vars/...）就是主用户可读的，HM 直接读它，不需要 sops.templates。
+# droid 同理，只是 sops 在 HM 层、没有 owner 概念（文件就在 $HOME 下）。
 #
 # vars 里存的是明文：rclone 的 `config update` 会对 password 类型字段再做一次
 # obscure，而旧 wrapper 的 secrets.yaml 里存的是已经 obscure 过的值，直接喂进去
@@ -70,16 +71,28 @@ in
   flake.nixosModules.rclone = systemSide;
   flake.darwinModules.rclone = systemSide;
   flake.sysModules.rclone = systemSide;
+  flake.droidModules.rclone = systemSide;
 
   # Home Manager 入口：装进 home profile，配置由 programs.rclone 管。
+  #
+  # secret 的来源跟 sops 装在哪一层走：
+  #   · NixOS / nix-darwin：sops-nix 在系统层 → osConfig.sops.secrets
+  #   · nix-on-droid：只有 HM 模块（modules/features/droid-sops.nix）→
+  #     HM 自己的 config.sops.secrets（顶层 config 里没有 sops）
   flake.homeModules.rclone =
-    { osConfig, lib, ... }:
+    {
+      config,
+      osConfig,
+      lib,
+      ...
+    }:
     {
       programs.rclone = {
         enable = true;
         remotes =
           let
-            secPath = gen: file: osConfig.sops.secrets."vars/shared/${gen}/${file}".path;
+            sopsSecrets = if osConfig ? sops then osConfig.sops.secrets else config.sops.secrets;
+            secPath = gen: file: sopsSecrets."vars/shared/${gen}/${file}".path;
           in
           {
             openlist = {

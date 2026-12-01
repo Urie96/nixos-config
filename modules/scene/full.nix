@@ -88,6 +88,7 @@
         base
         audio
         update-dns
+        rclone
       ];
 
       hm.imports = [ self.homeModules.full ];

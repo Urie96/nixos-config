@@ -98,9 +98,6 @@ let
     ) keys;
   };
 
-  # 本机真的拿得到的 secret —— clan 只为 recipient 声明 sops.secrets，var 还没生成
-  # 时一个都没有，此时整段模板不出现，fish 那边也不 hook。
-  #
   # 值是纯文本内插（不 `cat`，避免每次开 shell 起 15 个进程），所以要求凭据里不含
   # `'` 和换行：fish 的单引号里只有 `\\` 和 `\'` 是转义，其它引号会直接语法错误。
   # 这条约束没法在 eval 期检查（值是密文），API key / token 都满足。
