@@ -13,7 +13,10 @@ else if test (count $argv) -eq 1
     set -gx https_proxy $argv[1]
     set -gx ftp_proxy $argv[1]
     set -gx all_proxy $argv[1]
-    set -gx NODE_EXTRA_CA_CERTS "/Users/$USER/.mitmproxy/mitmproxy-ca-cert.pem"
+    # CA 在 ~/.mitmproxy（mitmproxy 的默认 confdir，由 Home Manager 软链进去）。
+    # 用 $HOME 而不是 /Users/$USER：NixOS 上是 /home/<user>，darwin 上是 /Users/<user>，
+    # 而且 home 目录名不保证等于用户名。
+    set -gx NODE_EXTRA_CA_CERTS "$HOME/.mitmproxy/mitmproxy-ca-cert.pem"
     set -gx NODE_TLS_REJECT_UNAUTHORIZED 0
     echo "Proxy set to $argv[1]"
 else

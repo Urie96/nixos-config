@@ -156,9 +156,10 @@ let
     in
     with pkgs;
     [
-      # himalaya/mbsync/notmuch/mitmproxy/vdirsyncer/todoman 由各自的
+      # himalaya/mbsync/notmuch/vdirsyncer/todoman 由各自的
       # `<class>Modules.<name>` 安装（见 modules/scene/full.nix）；rclone 走 Home
-      # Manager 的 programs.rclone（见 modules/features/rclone.nix）。
+      # Manager 的 programs.rclone（见 modules/features/rclone.nix），mitmproxy 走
+      # Home Manager 的 home.packages（见 modules/features/mitmproxy）。
       nur.lazydeck
 
       yq-go
