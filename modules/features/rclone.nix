@@ -71,7 +71,50 @@ in
   flake.nixosModules.rclone = systemSide;
   flake.darwinModules.rclone = systemSide;
   flake.sysModules.rclone = systemSide;
-  flake.droidModules.rclone = systemSide;
+
+  # droid 没有「跑 unit」的东西：programs.rclone 的 config 只在 Linux 生成
+  # systemd user unit `rclone-config.service`、在 Darwin 生成 launchd agent，
+  # droid 两个都没有（droid-sops.nix 里还把 systemd.user.enable 整个关掉了），
+  # unit 定义仍留在 config 里但永远没人执行 —— 表现就是 ~/.config/rclone/ 一直
+  # 不出现（rclone 自己只会拿默认值）。
+  #
+  # 学 droid-sops 的做法：那个 unit 的 ExecStart 就是 HM 生成的 `rclone-config`
+  # 脚本（install 一份去掉 secret 的 ini 到临时文件 → 逐个 `rclone config
+  # update` 注入 → 原子 mv 到 rclone.conf），在 activation 里自己跑一遍即可。
+  # 顺序排在 sops-install 之后：凭据要从 sops 解出来的文件里读。
+  # 失败只警告：secret 没解出来时不该让整次激活失败（pull-deploy 会卡在旧
+  # generation），而且脚本失败时不会动已有的 rclone.conf。
+  flake.droidModules.rclone =
+    { ... }:
+    {
+      imports = [ systemSide ];
+
+      home-manager.sharedModules = [
+        (
+          { config, lib, ... }:
+          let
+            rcloneConfigScript = lib.head (
+              lib.toList config.systemd.user.services.rclone-config.Service.ExecStart
+            );
+          in
+          lib.mkIf (config.programs.rclone.enable && config.programs.rclone.remotes != { }) {
+            # 吞掉成功时的输出：脚本里每个 remote 都是 `rclone config update
+            # --non-interactive`，而 --non-interactive 的语义是「需要提问就把问题
+            # 以 JSON 打出来」而不是「静默」。google_drive 的 token 是秘密、初始
+            # ini 里没有，走 drive 认证状态机时还会多打两块（config_is_local /
+            # config_change_team_drive）。在 NixOS/darwin 上这些进 user service
+            # 的日志，droid 没有 unit，只能落在这条 activation 的终端里 —— 成功时
+            # 没必要看，失败时（rclone 报错走 stderr）再整段打出来。
+            home.activation.rclone-config = lib.hm.dag.entryAfter [ "sops-install" ] ''
+              if ! _rclone_out="$($DRY_RUN_CMD ${rcloneConfigScript} 2>&1)"; then
+                echo "$_rclone_out" >&2
+                echo "rclone: 生成 rclone.conf 失败（secret 还没解出来？）" >&2
+              fi
+            '';
+          }
+        )
+      ];
+    };
 
   # Home Manager 入口：装进 home profile，配置由 programs.rclone 管。
   #
