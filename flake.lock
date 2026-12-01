@@ -768,11 +768,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1795857615,
-        "narHash": "sha256-ZvEk0WzMwppLhvAd/jwyBSiubLxJ8iVCtOGeYocRBdc=",
+        "lastModified": 1796130161,
+        "narHash": "sha256-RhKvkIuIwURzDOYiaITbuAmAGDybhz5VC2qMdejaG1o=",
         "owner": "Urie96",
         "repo": "nur-packages",
-        "rev": "b887467da37da72016d585ded7fa296744e2e27c",
+        "rev": "f26db92fcaa34cfa818c2fc604e740b9ea553def",
         "type": "github"
       },
       "original": {

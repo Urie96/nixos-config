@@ -95,7 +95,8 @@ vim.filetype.add {
     http = 'http',
     tmpl = 'gotmpl',
     sh = 'bash',
-    rpc = 'rpc',
+    courier = 'courier',
+    rpc = 'courier', -- 旧扩展名，让现有 .rpc 文件继续可用（文件改名后可删）
   },
   filename = {
     ['.envrc'] = 'bash',

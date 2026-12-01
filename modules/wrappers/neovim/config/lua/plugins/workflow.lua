@@ -32,9 +32,10 @@ Config.on_keys({ '<leader>ya' }, function()
   vim.keymap.set('n', '<leader>yA', '<cmd>Yazi cwd<cr>', { desc = "Open the file manager in nvim's working directory" })
 end)
 
-Config.on_filetype('rpc', function()
-  vim.pack.add { 'https://github.com/urie96/rpc.nvim' }
-  require('rpc').setup {}
+-- 插件本体由 modules/wrappers/neovim/default.nix 从 nur-packages 打进 packdir 的 start
+-- （启动即加载），这里只做 setup；不要再用 vim.pack.add 拉一份。
+Config.on_filetype('courier', function()
+  require('courier').setup {}
 end)
 
 Config.on_keys({ '<leader>tr', '<leader>to', '<leader>tO' }, function()

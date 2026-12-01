@@ -99,10 +99,6 @@
       "rev": "dc4f7725a8113036bed2d007d0d9ad8f31fc8d56",
       "src": "https://github.com/Urie96/rime.nvim"
     },
-    "rpc.nvim": {
-      "rev": "e0ba624ae9742b4b8b2d065487c93c4c7f25a29c",
-      "src": "git@github.com:Urie96/rpc.nvim.git"
-    },
     "rustaceanvim": {
       "rev": "9cb125de42c0256ed1bc1f9ded8d8f0381317a17",
       "src": "https://github.com/mrcjkb/rustaceanvim"
