@@ -4,19 +4,8 @@
   # clan vars（API key 那些 shared secret），永不构建、永不部署（护栏见
   # modules/features/clan-vars.nix）。generator 声明照 NixOS 的写法写在 droid 模块里
   # （skeleton option 由 flake.droidModules.clan-vars 声明），这里只告诉 clan 去哪读。
-  flake.clanVarsOnlyMachines.nix-on-droid = {
-    system = "aarch64-linux";
-    from = [
-      "legacyPackages"
-      "nixOnDroidConfigurations"
-      "default"
-      "config"
-      "clan"
-      "core"
-      "vars"
-      "generators"
-    ];
-  };
+  flake.clanVarsOnlyMachines.nix-on-droid.clan.core.vars.generators =
+    self.legacyPackages.aarch64-linux.nixOnDroidConfigurations.default.config.clan.core.vars.generators;
 
   perSystem =
     {

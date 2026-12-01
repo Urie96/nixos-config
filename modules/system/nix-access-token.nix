@@ -1,5 +1,4 @@
 {
-  self,
   lib,
   ...
 }:
@@ -44,20 +43,26 @@ let
     };
   };
 
-  # 两端共用的模块体。permissions 是 sops 模板文件（include 进 nix.conf 的那份）
-  # 的 mode/group。
+  # 四个 class 共用的模块体。permissions 是渲染文件（include 进 nix.conf 的那份）
+  # 的 mode/group：
+  #   · NixOS：wheel 0440（/run/secrets.d 是 0751 root:keys，主用户本来在 wheel）
+  #   · darwin：staff 0440（macOS 的 root 组是 wheel，主用户不在里面）
+  #   · system-manager：nix-tokens 0440（gitea runner 是 DynamicUser，只能靠组读）
+  #   · nix-on-droid：不给（文件在 $HOME 下，HM 模板默认 0400；droid-sops 转发时
+  #     还会丢掉 owner/group）
   mkAccessToken =
     permissions:
     { config, ... }:
     let
-      # token 还没生成时 clan 不会声明这个 sops secret，此时整个模块保持沉默，
-      # 机器照旧用匿名限额，不会把 eval 打挂。
+      # token 还没生成时 clan 不会声明这个 sops secret（NixOS/darwin 按文件存在性
+      # 过滤），此时整个模块保持沉默，机器照旧用匿名限额，不会把 eval 打挂。
+      # devbox/droid 的 sops.secrets 是按 generator 声明派生的，这里恒为 true。
       hasToken = config.sops.secrets ? ${tokenSecret};
     in
     {
-      # 生成器定义抽成下面的 varsModule，四个使用方（nixos / darwin / devbox 的
-      # sysModules）都 import 同一份 —— 定义必须完全一致，clan CLI 会对比共享
-      # 生成器的 share/dependencies/prompts/validationHash/files，漂了直接报错。
+      # 生成器定义抽成上面的 varsModule，四个使用方都 import 同一份 —— 定义必须
+      # 完全一致，clan CLI 会对比共享生成器的 share/dependencies/prompts/
+      # validationHash/files，漂了直接报错。
       imports = [ varsModule ];
 
       sops.templates.${renderedFile} = lib.mkIf hasToken (
@@ -77,101 +82,35 @@ let
     };
 in
 {
-  # NixOS：root:wheel 0440。`wheel` 是本仓库所有机器上的管理员组，主用户本来就在
-  # 里面（inventory 的 urie-user 角色加的），不用建组也不用重新登录。
-  # sops-nix 的 /run/secrets.d/<n>/ 和 rendered/ 目录是 0751（others 只有 x），
-  # 组外用户连目录都进不去。
   flake.nixosModules.nix-access-token = mkAccessToken {
     mode = "0440";
     group = "wheel";
   };
 
-  # darwin：macOS 上 root 组是 wheel，主用户不在里面；普通用户的主组是 staff，
-  # 给 staff 0440 就行（root 自己读得到，不依赖 owner 查 users.users）。
   flake.darwinModules.nix-access-token = mkAccessToken {
     mode = "0440";
     group = "staff";
   };
 
-  # ── system-manager（devbox）─────────────────────────────────────────────
-  # devbox 也用同一个 GitHub token：生成端 import varModule（和真机器同一份，
-  # 这样 devbox 的假机器把 generators 搬进 clan 后它就是 recipient）；
-  # sops.secrets 由 modules/machines/devbox/default.nix 的 helper 统一声明，
-  # 这里只引 placeholder。
-  #
-  # 用共享组而不是给主用户：gitea runner 是 DynamicUser（运行时才分配 uid/gid），
-  # 只能通过 SupplementaryGroups 加入静态组。
-  flake.sysModules.nix-access-token =
-    { config, ... }:
-    let
-      devboxTokenSecret = "vars/shared/${generatorName}/${tokenFile}";
-    in
-    {
-      imports = [ varsModule ];
-
-      # nix.conf 没有 `access-tokens-file`（NixOS/nix#6536 还开着），只能 !include
-      # 一个文件；而这份文件必须能被跑 nix 的普通用户读到，所以给静态组 nix-tokens
-      # 0440，而不是 0400 root。
-      nix.extraOptions = ''
-        !include ${config.sops.templates.${renderedFile}.path}
-      '';
-
-      users.groups.nix-tokens = { };
-      users.users.${config.my.mainUser.name}.extraGroups = [ "nix-tokens" ];
-
-      sops.templates.${renderedFile} = {
+  # devbox 还要把这个静态组加给主用户（gitea runner 的 DynamicUser 靠
+  # SupplementaryGroups 加入）。
+  flake.sysModules.nix-access-token = {
+    imports = [
+      (mkAccessToken {
         mode = "0440";
         group = "nix-tokens";
-        content = ''
-          access-tokens = github.com=${config.sops.placeholder.${devboxTokenSecret}}
-        '';
-      };
-    };
+      })
+      (
+        { config, ... }:
+        {
+          users.groups.nix-tokens = { };
+          users.users.${config.my.mainUser.name}.extraGroups = [ "nix-tokens" ];
+        }
+      )
+    ];
+  };
 
-  # ── nix-on-droid ───────────────────────────────────────────────────────
-  # droid 的 sops 选项在 Home Manager 里（见 modules/features/droid-sops.nix），所以
-  # 模板在 HM 里声明、`!include` 在 droid 层（nix-on-droid 的 `nix.extraOptions`
-  # 落进 chroot 的 /etc/nix/nix.conf）。
-  #
-  # 和 NixOS/darwin 不同，这里不需要组：userMode 下文件就归 app 用户所有，而跑 nix 的
-  # 也是同一个用户，0400 即可（HM 模板的默认 mode 就是 0400）。
-  flake.droidModules.nix-access-token =
-    { config, lib, ... }:
-    let
-      home = config.user.home;
-
-      # 落点跟 api-keys / droid-sops 一致（HM 模板默认在 xdg.configHome 下，显式改到
-      # state；droid 上没有可写的 /run、/var）。
-      renderedPath = "${home}/.local/state/sops/secrets/rendered/${renderedFile}";
-
-      # token 还没生成 / droid 还不是 recipient 时整个模块保持沉默，机器照旧用匿名
-      # 限额（判断标准和 clan 一致：secret 目录下有 machines/nix-on-droid symlink）。
-      hasToken = self.lib.clanVars.for "nix-on-droid" ? ${tokenSecret};
-    in
-    {
-      # 生成端声明：共享 generator 的定义只能有一份（和 NixOS/darwin/devbox 同一份），
-      # droid 的假机器会把它搬进 clan，于是 `clan vars fix nix-on-droid` 能把它加成
-      # recipient。
-      imports = [ varsModule ];
-
-      home-manager.sharedModules = [
-        (
-          { config, ... }:
-          {
-            # sops.secrets 由 droid-sops.nix 统一声明（sopsSecretsFor "nix-on-droid"）。
-            sops.templates.${renderedFile} = lib.mkIf hasToken {
-              path = renderedPath;
-              content = ''
-                access-tokens = github.com=${config.sops.placeholder.${tokenSecret}}
-              '';
-            };
-          }
-        )
-      ];
-
-      # `!` 前缀：首次 activation 时 sops 还没解出文件，nix.conf 的校验不能因此失败。
-      nix.extraOptions = lib.optionalString hasToken ''
-        !include ${renderedPath}
-      '';
-    };
+  # droid 的 `config.sops` 由 modules/features/droid-sops.nix 提供（值透传给 HM
+  # 渲染），`nix.extraOptions` 落进 chroot 的 /etc/nix/nix.conf。
+  flake.droidModules.nix-access-token = mkAccessToken { };
 }

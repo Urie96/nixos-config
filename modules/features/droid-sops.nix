@@ -6,8 +6,19 @@
 # 正好对付 Android：uid 10353 在 /etc/passwd 里都查不到（见
 # modules/machines/nix-on-droid.nix 里关于 uid 的注释）。
 #
-# 但 HM 模块的触发器只有 systemd user unit 和 launchd，所以这里：
-#   · 关掉 HM 的 systemd 模块（不生成那堆死 unit）和那段 systemctl 调用；
+# 为了和 NixOS / darwin / system-manager 写法一致，这里在 **droid 层**摆一个
+# `config.sops.*` 的外观（secrets / templates / placeholder），消费方按系统级
+# 的写法声明，看不到 HM：
+#
+#   options.sops.secrets     clan generator 声明派生出来的 secret（带前面算好的 path）
+#   options.sops.templates   渲染文件（content 等原样透传，只有 path 有默认值）
+#   options.sops.placeholder sops-nix 的占位符公式（只读）
+#
+# 值全部透传给 HM 的 sops-nix 模块，**由它的 submodule 做校验**（所以这里不复制
+# sops 的 schema，只声明一个 `path`）。真正的工作 —— manifest、age-keygen、
+# `sops-install-secrets` —— 仍然由 HM 模块完成：
+#   · HM 模块的触发器只有 systemd user unit 和 launchd，droid 都没有，所以关掉
+#     HM 的 systemd 模块和那段 systemctl 调用；
 #   · 自己跑它生成的那个脚本 —— `systemd.user.services.sops-nix.Service.ExecStart`
 #     就是 sops-nix 的 `writeShellScript "sops-nix-user"`，里面已经包含
 #     age-keygen（generateKey）+ `sops-install-secrets -ignore-passwd <manifest>`。
@@ -22,9 +33,9 @@
 # deploy 通道，所以由设备自己生成（generateKey = true）：
 #
 #   1. 首次激活（`pull-deploy` / `nix-on-droid switch`）会生成
-#      $HOME/.config/sops/age/keys.txt —— 此时解不开任何 secret（还没被授权），
+#      $HOME/.local/state/sops/key.txt —— 此时解不开任何 secret（还没被授权），
 #      下面的步骤只打 warning，不会让激活失败；
-#   2. 设备上 `grep public ~/.config/sops/age/keys.txt`；
+#   2. 设备上 `grep public ~/.local/state/sops/key.txt`；
 #   3. 管理机上 `clan secrets machines add nix-on-droid <age1...>`，
 #      再 `clan vars fix nix-on-droid` 给每个 shared secret 补上 recipient；
 #   4. 下一轮部署就能解出 api-keys 那些 var。
@@ -36,21 +47,80 @@
     {
       config,
       lib,
-      pkgs,
       ...
     }:
     let
       home = config.user.home;
-      keyFile = "${home}/.local/state/sops/key.txt"; # clan secrets get nix-on-droid-age.key
       stateDir = "${home}/.local/state/sops";
+      secretsDir = "${stateDir}/secrets";
+      renderedDir = "${secretsDir}/rendered";
+      keyFile = "${stateDir}/key.txt";
     in
     {
-      home-manager.sharedModules = [
+      options.sops = {
+        # 不透传 schema：sopsFile/format/mode/owner… 都当 attrs 收下，转发给 HM 的
+        # sops-nix submodule 校验。只补一个我们自己要读的 `path`。
+        secrets = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submodule (
+              { name, ... }:
+              {
+                freeformType = lib.types.attrs;
+                options.path = lib.mkOption {
+                  type = lib.types.str;
+                  default = "${secretsDir}/${name}";
+                };
+              }
+            )
+          );
+          default = { };
+          description = "droid 上能解的 clan var（由 generator 声明派生）+ path。";
+        };
+
+        # 消费方只写 content/mode（或 file），path 由这里给默认值；其余原样交给 HM。
+        templates = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submodule (
+              { name, ... }:
+              {
+                freeformType = lib.types.attrs;
+                options.path = lib.mkOption {
+                  type = lib.types.str;
+                  default = "${renderedDir}/${name}";
+                };
+              }
+            )
+          );
+          default = { };
+          description = "droid 上渲染的 sops 模板；内容由 HM 的 sops-nix 渲染。";
+        };
+
+        # sops-nix 的占位符公式（modules/home-manager/templates.nix）：
+        #   "<SOPS:${sha256 name}:PLACEHOLDER>"
+        # 只读——消费方不该自己编。
+        placeholder = lib.mkOption {
+          readOnly = true;
+          type = lib.types.attrsOf lib.types.str;
+          default = lib.mapAttrs (
+            name: _: "<SOPS:${builtins.hashString "sha256" name}:PLACEHOLDER>"
+          ) config.sops.secrets;
+          description = "secret 名 → sops 占位符（由名字算，和 sops-nix 一致）。";
+        };
+      };
+
+      # droid 上声明过的 clan var 全在这里声明一次（和 devbox 的
+      # modules/machines/devbox.nix 里的 helper 同一个思路：NixOS / darwin 由 clan
+      # 自己按 generator 声明，droid 没有那层，所以这里补齐）。以后给 droid 单独加
+      # generator 时不用再碰消费方的模块。
+      config.sops.secrets = self.lib.clanVars.sopsSecretsFor "nix-on-droid" config.clan.core.vars.generators;
+
+      config.home-manager.sharedModules = [
         self.inputs.sops-nix.homeManagerModules.sops
         (
           {
             config,
             lib,
+            osConfig,
             pkgs,
             ...
           }:
@@ -58,6 +128,14 @@
             # HM 的 systemd 模块把 service 配置值统一归成 list（这里只有一个元素）：
             # 这个 store path 就是 sops-nix 的 `writeShellScript "sops-nix-user"`。
             sopsScript = lib.head (lib.toList config.systemd.user.services.sops-nix.Service.ExecStart);
+
+            stripOwner = lib.mapAttrs (
+              _: v:
+              removeAttrs v [
+                "owner"
+                "group"
+              ]
+            );
           in
           {
             # 每个 secret 都自带 sopsFile，但 HM 模块的这个选项没有默认值
@@ -71,13 +149,13 @@
 
             # 默认是 %r/secrets.d，依赖 $XDG_RUNTIME_DIR（Android 上不存在）。
             sops.defaultSecretsMountPoint = "${stateDir}/secrets.d";
-            sops.defaultSymlinkPath = "${stateDir}/secrets";
+            sops.defaultSymlinkPath = secretsDir;
 
-            # droid 上能解的 clan var 全在这里声明一次（和 devbox 的
-            # modules/machines/devbox/default.nix 里的 helper 同一个思路：NixOS /
-            # darwin 由 clan 自己按 generator 声明，droid 没有那层，所以这里补齐）。
-            # 以后给 droid 单独加 generator 时不用再碰消费方的模块。
-            sops.secrets = self.lib.clanVars.sopsSecretsFor "nix-on-droid";
+            # 原样转发 droid 层的声明，让 sops-nix 的 submodule 校验。
+            # 唯一的加工：HM 的 secrets/templates 都没有 owner/group（文件就在
+            # $HOME 下、归 app 用户），消费方按系统级写法给的这两个键在这里丢掉。
+            sops.secrets = stripOwner osConfig.sops.secrets;
+            sops.templates = stripOwner osConfig.sops.templates;
 
             # HM 这边 systemd.user.services.<name> 已经没有单服务的 `enable` 选项了
             # （整个 unit 变成自由格式的 systemd 段，再写 `enable` 会报

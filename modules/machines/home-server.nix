@@ -39,7 +39,7 @@
       # 一旦显式配置 IdentityFile，ssh 就不再自动加载默认的
       # ~/.ssh/id_rsa、~/.ssh/id_ed25519，所以把它们一并列出，部署 key
       # 放最后当兜底（不设 IdentitiesOnly，agent 里的 key 也照旧可用）。
-      home-manager.users.${config.my.mainUser.name}.programs.ssh.settings."*".IdentityFile = [
+      hm.programs.ssh.settings."*".IdentityFile = [
         "~/.ssh/id_ed25519"
         "~/.ssh/id_rsa"
         # nixbot 部署私钥（modules/services/nixbot.nix 的 nixbot-deploy-secrets/id_ed25519，
