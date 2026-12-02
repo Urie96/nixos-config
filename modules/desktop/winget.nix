@@ -50,6 +50,7 @@
         "Playnite.Playnite" = { };
         "xfangfang.Wiliwili" = { };
         "XBMCFoundation.Kodi" = { };
+        "Git.Git" = { };
       };
     };
 }

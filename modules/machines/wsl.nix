@@ -126,7 +126,22 @@ in
         # 在 nix-windows 的 modules/wslconfig.nix：值不加引号、布尔小写、列表
         # 逗号分隔、行尾 CRLF。
         {
-          wsl.config.wsl2.networkingMode = "mirrored";
+          wsl.config = {
+            wsl2.networkingMode = "mirrored";
+
+            # 发行版本身的寿命。默认 15000ms：最后一个 Windows 侧 wsl.exe
+            # 会话（开着的终端窗口）结束后 15 秒，WSL 直接对 guest 下发
+            # poweroff，systemd 走下电流程。日志里能看见这条路径：
+            #   WSL (poweroff) ERROR: execlp(systemctl poweroff) failed 2
+            #   InitTerminateInstanceInternal: ... calling reboot(RB_POWER_OFF)
+            # 后果是这台机器的 sshd 跟着关机：关掉那个终端，进来和已经在的
+            # SSH 连接都会断。里面的 systemd 服务、loginctl enable-linger
+            # 都不算「活着」，WSL 只数 Windows 侧的客户端会话，SSH 连接不算。
+            # -1 关掉自动关机。注意它的作用方向只有「不关」，不负责启动：
+            # Windows 重启或 wsl --shutdown 之后发行版仍是 Stopped，sshd 也
+            # 不在监听，要在 Windows 侧另配一个 logon 起的持有进程。
+            general.instanceIdleTimeout = -1;
+          };
         }
       ];
   };
