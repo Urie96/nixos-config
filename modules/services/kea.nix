@@ -37,10 +37,6 @@
               ip-address = "192.168.2.4";
             }
             {
-              hw-address = "98:BB:99:48:89:49"; # xiaoxun r2 wifi
-              ip-address = "192.168.2.13";
-            }
-            {
               hw-address = "40:9c:a7:0d:8a:a9"; # nixos-desktop wifi
               ip-address = "192.168.2.5";
             }
@@ -73,8 +69,12 @@
               ip-address = "192.168.2.12";
             }
             {
-              hw-address = "3c:e9:f7:5f:2a:b2"; # win11 wifi
+              hw-address = "98:BB:99:48:89:49"; # xiaoxun r2 wifi
               ip-address = "192.168.2.13";
+            }
+            {
+              hw-address = "3c:e9:f7:5f:2a:b2"; # win11 wifi
+              ip-address = "192.168.2.14";
             }
           ];
           subnet = "192.168.2.0/24";

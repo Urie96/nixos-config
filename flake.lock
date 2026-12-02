@@ -584,11 +584,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795967205,
-        "narHash": "sha256-USG/803596WWBy8UUs/7r150yBfOU9gqbWXPLhR7asM=",
+        "lastModified": 1796225195,
+        "narHash": "sha256-LtdPRD/zJS5nQApKGs3gdvPmo1PnG71k8i+ymOmIFiE=",
         "owner": "Urie96",
         "repo": "nix-windows",
-        "rev": "a938173591a282d4d6e484b144e0f3cc4711aaac",
+        "rev": "4edfbec3d0e8fe8f59ac86834d40060b8607fdd6",
         "type": "github"
       },
       "original": {
