@@ -117,6 +117,7 @@ in
         font
         herdr-app
         winget
+        wezterm
       ]
       ++ [
         # C:\Users\urie9\.wslconfig：WSL 虚拟机本身的配置（INI），由 Windows 侧
