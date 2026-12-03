@@ -1,18 +1,15 @@
-{ lib, ... }:
+{ lib, self, ... }:
 let
 
   work-common =
-    { self, ... }:
     {
       environment.variables = {
         WORK = "1";
       };
 
-      # 个人身份是 modules/home/git.nix 里的 mkDefault，这里直接覆盖成公司身份
+      # 个人身份是 modules/features/git.nix 里的 mkDefault，这里直接覆盖成公司身份
       # （原来是 wrappers.git.settings.user）。`hm` 是 home-manager 当前主用户配置的别名。
       hm = {
-        imports = [ self.homeModules.codex ];
-
         programs.git.settings.user = {
           name = "yangrui.0";
           email = "yangrui.0@bytedance.com";
@@ -61,7 +58,19 @@ let
 
 in
 {
-  flake.darwinModules.work = work-common;
+  # codex 只有 Home Manager 实现：系统侧 import 它就会挂到主用户的 HM 上
+  # （见 modules/features/codex.nix），work-common 里只留配置差异。
+  flake.darwinModules.work = {
+    imports = [
+      self.darwinModules.codex
+      work-common
+    ];
+  };
 
-  flake.sysModules.work = work-common;
+  flake.sysModules.work = {
+    imports = [
+      self.sysModules.codex
+      work-common
+    ];
+  };
 }

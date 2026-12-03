@@ -1,7 +1,8 @@
-{
+{ self, ... }:
+let
   # work 机器上的 codex 由公司环境自行安装/更新，Nix 只负责生成
   # ~/.codex/config.toml，所以 package 传 null，不往 home profile 里装二进制。
-  flake.homeModules.codex =
+  homeModule =
     { ... }:
     {
       programs.codex = {
@@ -40,4 +41,27 @@
         };
       };
     };
+in
+{
+  # Home Manager 入口：只生成 ~/.codex/config.toml。
+  flake.homeModules.codex = homeModule;
+
+  # 安装入口：场景/机器文件里 `imports = with self.<class>; [ codex ]`。
+  # codex 的配置只有 Home Manager 实现，系统侧只是把它挂到主用户的 HM 上
+  # （`hm` 别名见 modules/home/home.nix）。
+  flake.nixosModules.codex = {
+    hm.imports = [ self.homeModules.codex ];
+  };
+
+  flake.darwinModules.codex = {
+    hm.imports = [ self.homeModules.codex ];
+  };
+
+  flake.sysModules.codex = {
+    hm.imports = [ self.homeModules.codex ];
+  };
+
+  flake.droidModules.codex = {
+    hm.imports = [ self.homeModules.codex ];
+  };
 }

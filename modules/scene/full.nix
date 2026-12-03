@@ -13,9 +13,12 @@
       todoman
 
       fullPkgs
-    ];
 
-    hm.imports = [ self.homeModules.full ];
+      # 下面这些只有 Home Manager 实现，系统侧的模块只负责把对应的
+      # homeModules 挂到主用户的 HM 上（见 modules/features/*）。
+      herdr
+      dotfiles
+    ];
   };
 
   flake.darwinModules.full =
@@ -42,22 +45,15 @@
         todoman
 
         fullPkgs
-      ];
 
-      hm.imports = with self.homeModules; [
-        full
+        # Home Manager 实现的：系统侧模块负责把它们挂到主用户的 HM 上。
+        herdr
+        dotfiles
+        kitty
         zen-browser
         tinycast
-        kitty
       ];
     };
-
-  flake.homeModules.full = {
-    imports = with self.homeModules; [
-      base
-      dotfiles
-    ];
-  };
 
   flake.sysModules.full = { config, ... }: {
     imports = with self.sysModules; [
@@ -70,9 +66,11 @@
       vdirsyncer
       todoman
       fullPkgs
-    ];
 
-    hm.imports = [ self.homeModules.full ];
+      # Home Manager 实现的：系统侧模块负责把它们挂到主用户的 HM 上。
+      herdr
+      dotfiles
+    ];
   };
 
   flake.droidModules.full =
@@ -89,8 +87,10 @@
         audio
         update-dns
         rclone
-      ];
 
-      hm.imports = [ self.homeModules.full ];
+        # Home Manager 实现的：系统侧模块负责把它们挂到主用户的 HM 上。
+        herdr
+        dotfiles
+      ];
     };
 }

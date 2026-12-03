@@ -52,6 +52,20 @@
               {
                 my.mainUser.name = "yangrui.0";
 
+                # 普通交互账号 guest：只给人登录用，不给 sudo。密码是 SHA-512
+                # crypt 的 hash（`read -rs p && printf '%s\n' "$p" | openssl
+                # passwd -6 -stdin` 生成）。hash 会进 /nix/store，本机所有用户
+                # 可读，所以按「可离线爆破」的前提用。uid/gid 显式钉住，避免
+                # 以后新增用户时自动分配漂移。
+                users.groups.guest.gid = 1002;
+                users.users.guest = {
+                  isNormalUser = true;
+                  uid = 1002;
+                  home = "/home/guest";
+                  group = "guest";
+                  hashedPassword = "$6$oPrDZ1UVM89Qr6vr$3gu6yzNDSpfwzRcD/qdijfm.Uhsuel44ojZM7xb5U9YVuFwVYhK8aQN5CyKtGWjXf3.20ebidpzDDe1wZOp3/1";
+                };
+
                 nix.settings.substituters = lib.mkForce [
                   "https://mirrors.ustc.edu.cn/nix-channels/store?priority=1"
                   "https://cache.numtide.com?priority=2"

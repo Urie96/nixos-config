@@ -1,9 +1,7 @@
-{
-  self,
-  ...
-}:
-{
-  flake.homeModules.kitty =
+{ self, ... }:
+let
+  # kitty 的配置（字体、配色、shader、快捷键、remote.py 等）全部由 Home Manager 管理。
+  homeModule =
     {
       lib,
       pkgs,
@@ -217,4 +215,27 @@
         }
       ) configFiles;
     };
+in
+{
+  # Home Manager 入口：装进 home profile，配置由 programs.kitty 管。
+  flake.homeModules.kitty = homeModule;
+
+  # 安装入口：场景/机器文件里 `imports = with self.<class>; [ kitty ]`。
+  # kitty 的配置只有 Home Manager 实现，系统侧只是把它挂到主用户的 HM 上
+  # （`hm` 别名见 modules/home/home.nix）。
+  flake.nixosModules.kitty = {
+    hm.imports = [ self.homeModules.kitty ];
+  };
+
+  flake.darwinModules.kitty = {
+    hm.imports = [ self.homeModules.kitty ];
+  };
+
+  flake.sysModules.kitty = {
+    hm.imports = [ self.homeModules.kitty ];
+  };
+
+  flake.droidModules.kitty = {
+    hm.imports = [ self.homeModules.kitty ];
+  };
 }

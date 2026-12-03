@@ -1,4 +1,5 @@
-{
+{ self, ... }:
+let
   # 原来这里是 modules/wrappers/git.nix 里的 nix-wrapper-modules wrapper
   # （用 GIT_CONFIG_GLOBAL 指到 wrapper 输出里的 gitconfig）。改成 home-manager
   # 的 programs.git 之后，配置写到 $XDG_CONFIG_HOME/git/config —— 这是 git 默认
@@ -7,7 +8,7 @@
   #
   # 由 flake.homeModules.common import（见 modules/home/home.nix），
   # 所以每台开了 home-manager 的机器的主用户都会有一份。
-  flake.homeModules.git =
+  homeModule =
     {
       lib,
       pkgs,
@@ -182,4 +183,27 @@
         };
       };
     };
+in
+{
+  # Home Manager 入口：只装进 home profile。
+  flake.homeModules.git = homeModule;
+
+  # 安装入口：场景/机器文件里 `imports = with self.<class>; [ git ]`。
+  # git 的配置只有 Home Manager 实现，系统侧只是把它挂到主用户的 HM 上
+  # （`hm` 别名见 modules/home/home.nix）。
+  flake.nixosModules.git = {
+    hm.imports = [ self.homeModules.git ];
+  };
+
+  flake.darwinModules.git = {
+    hm.imports = [ self.homeModules.git ];
+  };
+
+  flake.sysModules.git = {
+    hm.imports = [ self.homeModules.git ];
+  };
+
+  flake.droidModules.git = {
+    hm.imports = [ self.homeModules.git ];
+  };
 }

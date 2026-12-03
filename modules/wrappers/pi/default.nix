@@ -60,9 +60,25 @@ in
     ];
   };
 
+  # pi/ai 都装进 home profile（`hm` 别名见 modules/home/home.nix），所以
+  # `flake.homeModules.pi` 是唯一真正的安装模块；系统级入口只把它挂到主用户的
+  # Home Manager 上，不能直接 import Home Manager 模块（会在 NixOS/system-manager
+  # 里定义不存在的 `home.packages`）。
   flake.homeModules.pi = m;
-  flake.nixosModules.pi = m;
-  flake.darwinModules.pi = m;
-  flake.sysModules.pi = m;
-  flake.droidModules.pi = m;
+
+  flake.nixosModules.pi = {
+    hm.imports = [ self.homeModules.pi ];
+  };
+
+  flake.darwinModules.pi = {
+    hm.imports = [ self.homeModules.pi ];
+  };
+
+  flake.sysModules.pi = {
+    hm.imports = [ self.homeModules.pi ];
+  };
+
+  flake.droidModules.pi = {
+    hm.imports = [ self.homeModules.pi ];
+  };
 }
