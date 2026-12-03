@@ -14,6 +14,7 @@
       user
       fish
       lazygit
+      pi
       neovim
       yazi
       tmux
@@ -23,16 +24,11 @@
 
   };
 
-  flake.homeModules.base = {
-    imports = with self.homeModules; [
-      pi
-    ];
-  };
-
   flake.darwinModules.base = {
     imports = with self.darwinModules; [
       fish
       lazygit
+      pi
       neovim
       yazi
       tmux
@@ -60,6 +56,7 @@
       user
       fish
       lazygit
+      pi
       neovim
       yazi
       tmux
@@ -80,6 +77,7 @@
       ssh
       fish
       lazygit
+      pi
       neovim
       yazi
       tmux

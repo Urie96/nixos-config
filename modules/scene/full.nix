@@ -19,8 +19,6 @@
       herdr
       dotfiles
     ];
-
-    hm.imports = [ self.homeModules.full ];
   };
 
   flake.darwinModules.full =
@@ -55,15 +53,7 @@
         zen-browser
         tinycast
       ];
-
-      hm.imports = [ self.homeModules.full ];
     };
-
-  flake.homeModules.full = {
-    imports = with self.homeModules; [
-      base
-    ];
-  };
 
   flake.sysModules.full = { config, ... }: {
     imports = with self.sysModules; [
@@ -81,8 +71,6 @@
       herdr
       dotfiles
     ];
-
-    hm.imports = [ self.homeModules.full ];
   };
 
   flake.droidModules.full =
@@ -104,7 +92,5 @@
         herdr
         dotfiles
       ];
-
-      hm.imports = [ self.homeModules.full ];
     };
 }

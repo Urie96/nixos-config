@@ -22,7 +22,21 @@ Config.now(function()
         },
       },
     },
-    nil_ls = {},
+    nil_ls = {
+      -- nil 默认 autoArchive = null：flake input 不在 store 里时每次打开 nix 文件都会弹
+      -- 「inputs are not available. Fetch them now?」。
+      -- false = 不跑 `nix flake archive`、不联网、不再询问，只用已经在磁盘上的 input；
+      -- 改成 true 则会自动 `nix flake archive`（会联网/变慢）。
+      settings = {
+        nil = {
+          nix = {
+            flake = {
+              autoArchive = false,
+            },
+          },
+        },
+      },
+    },
     ruff = {},
     basedpyright = {},
     taplo = {},
