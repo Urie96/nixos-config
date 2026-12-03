@@ -104,12 +104,19 @@ in
   #
   # 机制（选项、runner、journal）在独立仓库 nix-windows；这台机器装什么
   # 字体、herdr-app 的 settings/keys、Windows 侧哪些程序（winget）、AutoHotkey
-  # 热键仍在本仓库的 modules/desktop/{ahk,font,herdr-app,winget} 里，导出成
-  # flake.windowsModules.*。
+  # 热键、wezterm 的 lua 仍在本仓库的 modules/desktop/{ahk,font,herdr-app,winget,wezterm}
+  # 里，导出成 flake.windowsModules.*。
+  #
+  # homeManager 把 Home Manager 实例注入这棵树：nix-windows 只求值一次 HM，把
+  # 各 windowsModules 声明的 homeManager.modules 生成的 home.file 写成 Windows
+  # 家目录里的普通 file 资源（plan/check/journal 全部照旧）。它必须是本仓库的
+  # 这一份（nixpkgs 已 follows），否则生成文件的 store path 会和 cmp 比较的
+  # 那一份不同。
   flake.windowsHomeConfigurations.${windowsTree} = inputs.nix-windows.lib.mkWindowsHome {
     name = windowsTree;
     pkgs = windowsPkgs;
     flakeRev = self.rev or self.dirtyRev or "unknown";
+    homeManager = inputs.home-manager;
     modules =
       with self.windowsModules;
       [
@@ -120,6 +127,15 @@ in
         wezterm
       ]
       ++ [
+        # 树的身份/全局取值，不属于某个功能模块。
+        #
+        # homeManager.stateVersion 是 Home Manager 自己的 stateVersion（决定它
+        # 各模块生成什么默认值），和 NixOS 的 system.stateVersion 无关；这里和
+        # 主用户 HM 保持一致。
+        {
+          homeManager.stateVersion = "26.05";
+        }
+
         # C:\Users\urie9\.wslconfig：WSL 虚拟机本身的配置（INI），由 Windows 侧
         # 的 wsl.exe 在启动 VM 时读，跟 Linux 发行版里的任何文件无关。渲染成
         # home.file 资源（不是 activation 的一部分），所以 plan/check 能 diff 出
