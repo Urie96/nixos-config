@@ -104,7 +104,7 @@ in
   #
   # 机制（选项、runner、journal）在独立仓库 nix-windows；这台机器装什么
   # 字体、herdr-app 的 settings/keys、Windows 侧哪些程序（winget）、AutoHotkey
-  # 热键、wezterm 的 lua 仍在本仓库的 modules/desktop/{ahk,font,herdr-app,winget,wezterm}
+  # 热键、wezterm 的 lua 仍在本仓库的 modules/desktop/{ahk,font,herdr-app,winget} 与 modules/features/wezterm
   # 里，导出成 flake.windowsModules.*。
   #
   # homeManager 把 Home Manager 实例注入这棵树：nix-windows 只求值一次 HM，把

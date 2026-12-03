@@ -1,10 +1,10 @@
 { self, lib, ... }:
-{
-  # 与 modules/desktop/kitty 对应的 wezterm 配置：配色、透明度和大部分快捷键按
+let
+  # 与 modules/features/kitty 对应的 wezterm 配置：配色、透明度和大部分快捷键按
   # kitty 的设置对齐；字体字号、窗口装饰按 Windows 侧实际在用的值（见
   # wezterm.lua）。没有对应物的部分（shader、自定义 kitten、kitty 的 pane/stack
   # 布局、scrollback pager）不搬过来，见 extraConfig 里的说明。
-  flake.homeModules.wezterm = {
+  homeModule = {
     programs.wezterm = {
       enable = true;
 
@@ -125,7 +125,33 @@
       '';
     };
   };
+in
+{
+  # Home Manager 入口：装进 home profile，配置由 programs.wezterm 管。
+  flake.homeModules.wezterm = homeModule;
 
+  # 安装入口：场景/机器文件里 `imports = with self.<class>; [ wezterm ]`。
+  # wezterm 的配置只有 Home Manager 实现，系统侧只是把它挂到主用户的 HM 上
+  # （`hm` 别名见 modules/home/home.nix）。
+  flake.nixosModules.wezterm = {
+    hm.imports = [ self.homeModules.wezterm ];
+  };
+
+  flake.darwinModules.wezterm = {
+    hm.imports = [ self.homeModules.wezterm ];
+  };
+
+  flake.sysModules.wezterm = {
+    hm.imports = [ self.homeModules.wezterm ];
+  };
+
+  flake.droidModules.wezterm = {
+    hm.imports = [ self.homeModules.wezterm ];
+  };
+
+  # Windows 侧：nix-windows 只求值一次 Home Manager，把这个模块生成的
+  # .config/wezterm/wezterm.lua 写成 Windows 家目录里的普通 file 资源
+  # （wezterm 本体由 winget 装，见 modules/desktop/winget.nix）。
   flake.windowsModules.wezterm = {
     homeManager.modules = [ self.homeModules.wezterm ];
   };
