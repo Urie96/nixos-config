@@ -1,4 +1,5 @@
-{
+{ self, ... }:
+let
   # 插件注册表的声明式管理，补在上游 home-manager 的 programs.herdr 上。
   #
   # 上游模块（inputs.home-manager 的 modules/programs/herdr.nix）已经负责
@@ -9,7 +10,7 @@
   # plugins.json、plugins/、sessions/、session.json、socket 仍然固定在
   # ~/.config/herdr/（源码 src/config/io.rs 的 config_dir() 只看
   # XDG_CONFIG_HOME）。改成写 herdr 的默认位置后，配置和状态在同一处。
-  flake.homeModules.herdr =
+  homeModule =
     {
       config,
       lib,
@@ -217,4 +218,31 @@
         ];
       };
     };
+in
+{
+  # Home Manager 入口：只装进 home profile，配置由 programs.herdr 管。
+  flake.homeModules.herdr = homeModule;
+
+  # 安装入口：场景/机器文件里 `imports = with self.<class>; [ herdr ]`。
+  # herdr 本身是纯 Home Manager 模块（它只管 ~/.config/herdr 和 home.packages），
+  # 所以在系统侧只是把 homeModules.herdr 挂到主用户上；import 这个模块的人
+  # 不需要知道 herdr 落在 home 还是 system。
+  #
+  # `hm` 是 modules/home/home.nix 里的别名：NixOS / nix-darwin / system-manager
+  # 指向 home-manager.users.<主用户>，nix-on-droid 指向 home-manager.config。
+  flake.nixosModules.herdr = {
+    hm.imports = [ self.homeModules.herdr ];
+  };
+
+  flake.darwinModules.herdr = {
+    hm.imports = [ self.homeModules.herdr ];
+  };
+
+  flake.sysModules.herdr = {
+    hm.imports = [ self.homeModules.herdr ];
+  };
+
+  flake.droidModules.herdr = {
+    hm.imports = [ self.homeModules.herdr ];
+  };
 }

@@ -7,9 +7,6 @@
       ...
     }:
     {
-      # kitty 的配置在 Home Manager 里（modules/home/kitty），装进 home profile
-      hm.imports = [ self.homeModules.kitty ];
-
       imports = [
         self.inputs.srvos.nixosModules.desktop
       ]
@@ -20,6 +17,9 @@
         font
         keyd
         rime
+        # kitty 的配置在 Home Manager 里（modules/features/kitty），
+        # 系统侧 import 它就会装进主用户的 home profile
+        kitty
         # niri
       ]);
 

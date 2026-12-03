@@ -1,9 +1,9 @@
 { inputs, self, ... }:
-{
-  # 与 modules/desktop/kitty 对应的 wezterm 配置：字体、配色、透明度和大部分
+let
+  # 与 modules/features/kitty 对应的 wezterm 配置：字体、配色、透明度和大部分
   # 快捷键都按 kitty 的设置对齐。没有对应物的部分（shader、自定义 kitten、
   # kitty 的 pane/stack 布局、scrollback pager）不搬过来，见 extraConfig 里的说明。
-  flake.homeModules.wezterm =
+  homeModule =
     {
       lib,
       ...
@@ -142,11 +142,34 @@
         '';
       };
     };
+in
+{
+  # Home Manager 入口：装进 home profile，配置由 programs.wezterm 管。
+  flake.homeModules.wezterm = homeModule;
+
+  # 安装入口：场景/机器文件里 `imports = with self.<class>; [ wezterm ]`。
+  # wezterm 的配置只有 Home Manager 实现，系统侧只是把它挂到主用户的 HM 上
+  # （`hm` 别名见 modules/home/home.nix）。
+  flake.nixosModules.wezterm = {
+    hm.imports = [ self.homeModules.wezterm ];
+  };
+
+  flake.darwinModules.wezterm = {
+    hm.imports = [ self.homeModules.wezterm ];
+  };
+
+  flake.sysModules.wezterm = {
+    hm.imports = [ self.homeModules.wezterm ];
+  };
+
+  flake.droidModules.wezterm = {
+    hm.imports = [ self.homeModules.wezterm ];
+  };
 
   flake.windowsModules.wezterm =
     let
       # 只用来「渲染配置」的临时 Home Manager 配置：内容就是上面那个
-      # homeModules.wezterm，加上 evalModules 要求的必填项（用户名/家目录/
+      # homeModule，加上 evalModules 要求的必填项（用户名/家目录/
       # stateVersion）。不激活、不对应真实用户，存在的唯一理由是让 nix 求出
       # xdg.configFile."wezterm/wezterm.lua" 这个文件。
       #
@@ -160,7 +183,7 @@
       homeConfiguration = inputs.home-manager.lib.homeManagerConfiguration {
         pkgs = inputs.nixpkgs.legacyPackages.x86_64-linux;
         modules = [
-          self.homeModules.wezterm
+          homeModule
           {
             home = {
               username = "urie";
@@ -177,8 +200,7 @@
       # %USERPROFILE%\.config\wezterm\wezterm.lua：wezterm 在 Windows 上的
       # 搜索位置之一（$XDG_CONFIG_HOME / WEZTERM_CONFIG_FILE 都没设，已确认）。
       #
-      # 内容取自 flake.homeConfigurations.wezterm（modules/desktop/wezterm 末尾
-      # 那个只用来渲染配置的临时 Home Manager 配置），不是 WSL 这台机器的 HM：
+      # 内容取自本文件末尾那个只用来渲染配置的临时 Home Manager 配置，不是 WSL 这台机器的 HM：
       # Windows 的 wezterm 由 winget 装（modules/desktop/winget.nix），WSL 里
       # 不装，两处也只有这一份源文件。
       #

@@ -1,5 +1,6 @@
 {
   lib,
+  self,
   ...
 }:
 {
@@ -331,4 +332,11 @@
         })
       ];
     };
+
+  # 安装入口：darwin 场景/机器文件里 `imports = with self.darwinModules; [ tinycast ]`。
+  # tinycast 是 macOS App（settings.json + UserDefaults），只有 Home Manager 实现，
+  # 所以只有 darwin 这一个系统入口。
+  flake.darwinModules.tinycast = {
+    hm.imports = [ self.homeModules.tinycast ];
+  };
 }

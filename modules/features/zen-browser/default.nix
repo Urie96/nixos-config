@@ -216,4 +216,16 @@
         };
       };
     };
+
+  # 安装入口：桌面场景/机器文件里 `imports = with self.<class>; [ zen-browser ]`。
+  # zen-browser 的配置只有 Home Manager 实现，系统侧只是把它挂到主用户的 HM 上
+  # （`hm` 别名见 modules/home/home.nix）。另外两个文件
+  # （keybinding.nix / spaces.nix）只是同一个 homeModules.zen-browser 的补充。
+  flake.nixosModules.zen-browser = {
+    hm.imports = [ self.homeModules.zen-browser ];
+  };
+
+  flake.darwinModules.zen-browser = {
+    hm.imports = [ self.homeModules.zen-browser ];
+  };
 }

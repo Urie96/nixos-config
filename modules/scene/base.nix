@@ -4,6 +4,8 @@
       home
       common
       sshd
+      # 客户端 ~/.ssh/config（和上面的 sshd 服务端无关），HM 模块挂在系统侧
+      ssh
       nix-daemon
       # access-tokens（GitHub 限流）走 clan vars + sops include，见该模块注释
       nix-access-token
@@ -23,9 +25,7 @@
 
   flake.homeModules.base = {
     imports = with self.homeModules; [
-      ssh
       pi
-      herdr
     ];
   };
 
@@ -39,6 +39,7 @@
       home
       common
       sshd
+      ssh
       rime
       nix-daemon
       nix-access-token
@@ -54,6 +55,7 @@
       home
       common
       sshd
+      ssh
       nix-daemon
       user
       fish
@@ -75,6 +77,7 @@
       nix-access-token
       common
       sshd
+      ssh
       fish
       lazygit
       neovim

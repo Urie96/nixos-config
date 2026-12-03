@@ -1,5 +1,7 @@
-{
-  flake.homeModules.ssh =
+{ self, ... }:
+let
+  # 客户端 ssh 配置（~/.ssh/config），和 modules/features/sshd.nix（服务端）无关。
+  homeModule =
     {
       lib,
       osConfig,
@@ -72,4 +74,27 @@
         };
       };
     };
+in
+{
+  # Home Manager 入口：只装进 home profile。
+  flake.homeModules.ssh = homeModule;
+
+  # 安装入口：场景/机器文件里 `imports = with self.<class>; [ ssh ]`。
+  # ssh 的配置只有 Home Manager 实现，系统侧只是把它挂到主用户的 HM 上
+  # （`hm` 别名见 modules/home/home.nix）。
+  flake.nixosModules.ssh = {
+    hm.imports = [ self.homeModules.ssh ];
+  };
+
+  flake.darwinModules.ssh = {
+    hm.imports = [ self.homeModules.ssh ];
+  };
+
+  flake.sysModules.ssh = {
+    hm.imports = [ self.homeModules.ssh ];
+  };
+
+  flake.droidModules.ssh = {
+    hm.imports = [ self.homeModules.ssh ];
+  };
 }
