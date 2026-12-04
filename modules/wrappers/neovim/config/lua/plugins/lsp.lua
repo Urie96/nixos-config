@@ -28,7 +28,8 @@ Config.now(function()
       -- false = 不跑 `nix flake archive`、不联网、不再询问，只用已经在磁盘上的 input；
       -- 改成 true 则会自动 `nix flake archive`（会联网/变慢）。
       settings = {
-        nil = {
+        -- 'nil' 是 Lua 保留字，作为表键必须用方括号，否则整个文件语法错误
+        ['nil'] = {
           nix = {
             flake = {
               autoArchive = false,
