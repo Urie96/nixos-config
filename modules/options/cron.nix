@@ -71,7 +71,13 @@
       # 构建期用 `supercronic -test` 校验：某个 schedule 写错时 build 就失败，
       # 而不是等到 reload 时 supercronic Fatal 退出、被 runsv 反复重启（服务整个
       # 挂掉，且下一次 reload 也不会成功）。
-      crontabFile = pkgs.runCommandLocal "nix-on-droid-crontab" { } ''
+      #
+      # 用 runCommand 而不是 runCommandLocal：这是 **aarch64-linux** 的 drv，在 x86 上
+      # 求值/构建时 runLocal 的 preferLocalBuild 会先尝试本地 —— 把 aarch64 注册进
+      # extra-platforms（binfmt）的机器会先把整个 aarch64 supercronic 闭包拉下来用
+      # qemu 跑一遍，而 allowSubstitutes = false 又让这个文件永远进不了 cache。
+      # 同 modules/wrappers/neovim/checks.nix、modules/features/mitmproxy。
+      crontabFile = pkgs.runCommand "nix-on-droid-crontab" { } ''
         ${lib.getExe pkgs.supercronic} -test ${crontabRaw}
         cp ${crontabRaw} $out
       '';
