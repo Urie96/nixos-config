@@ -12,7 +12,7 @@
       # niri 启动时会从 PATH 中查找 xwayland-satellite；nixpkgs 的该包自带 Xwayland。
       environment.systemPackages = [ pkgs.xwayland-satellite ];
 
-      # greetd auto-starts niri, noctalia-shell's lock screen handles login
+      # greetd auto-starts niri, noctalia's lock screen handles login
       services.greetd = {
         enable = true;
         settings = {

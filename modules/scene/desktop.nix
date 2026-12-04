@@ -28,7 +28,10 @@
         cliphist # 剪切板历史
         wtype # 模拟键盘输入text
 
-        noctalia-shell # Desktop shell (bar, notifications, control center, OSD)
+        # Desktop shell (bar, notifications, control center, OSD, lock screen)。
+        # nixos-26.11 起 nixpkgs 只有 v5（C++ 重写）：包名 `noctalia`，
+        # IPC 是 `noctalia msg <command>`，v4 的 `noctalia-shell ipc call ...` 已不存在。
+        noctalia
 
         grim # 截图
         slurp # 截图选区

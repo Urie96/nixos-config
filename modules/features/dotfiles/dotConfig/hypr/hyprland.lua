@@ -113,15 +113,15 @@ hl.config {
 ---- AUTOSTART ------
 ---------------------
 
--- niri spawn-at-startup "noctalia-shell"
+-- niri spawn-at-startup "noctalia"
 -- 没有任何输出（无显示器）时先建 headless 虚拟屏，再拉起 shell：
 --   · headless 输出是给 Sunshine/wayvnc 抓屏用的；
---   · 顺序很关键：quickshell/noctalia 如果比输出先启动，就一个 layer surface 都不建
+--   · 顺序很关键：noctalia 如果比输出先启动，就一个 layer surface 都不建
 --     （bar、启动器全不出现，`hyprctl layers` 为空），之后也不会自己补上，必须重启 shell；
 --   · sleep 1 等输出枚举完，避免接了显示器时误建一块虚拟屏。
 local ensureOutput = [[sleep 1; [ "$(hyprctl monitors -j 2>/dev/null)" = "[]" ] && hyprctl output create headless]]
 hl.on('hyprland.start', function()
-  hl.exec_cmd (ensureOutput .. '; exec noctalia-shell')
+  hl.exec_cmd (ensureOutput .. '; exec noctalia')
   hl.exec_cmd 'hyprpolkitagent' -- polkit 认证弹窗
   hl.exec_cmd 'hypridle' -- 空闲锁屏（hypridle.conf）
 end)
@@ -195,45 +195,38 @@ hl.window_rule {
 -- niri 的 Mod 在 TTY 下就是 Super（keyd 里 Super+c/v 已映射为 Ctrl+c/v）
 local mainMod = 'SUPER'
 
--- 启动器 / 工具（Noctalia IPC，对应 niri keymap.kdl）
+-- 启动器 / 工具（Noctalia v5 IPC，对应 niri keymap.kdl）
+-- v5 的 CLI 是 `noctalia msg <command>`；v4 的 `noctalia-shell ipc call <ns> <cmd>` 已不存在。
 hl.bind(
   mainMod .. ' + space',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call launcher toggle',
+  hl.dsp.exec_cmd 'noctalia msg panel-toggle launcher',
   { description = 'App Launcher' }
 )
 hl.bind(
   mainMod .. ' + SHIFT + D',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call launcher clipboard',
+  hl.dsp.exec_cmd 'noctalia msg panel-toggle clipboard',
   { description = 'Clipboard' }
 )
 hl.bind(
   mainMod .. ' + SHIFT + period',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call launcher emoji',
+  hl.dsp.exec_cmd 'noctalia msg panel-toggle launcher /emo',
   { description = 'Emoji Picker' }
 )
-hl.bind(
-  mainMod .. ' + SHIFT + P',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call plugin:rbw-provider toggle',
-  { description = 'Password Manager' }
-)
-hl.bind(
-  mainMod .. ' + G',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call plugin:nostr-chat toggle',
-  { description = 'Janet' }
-)
-hl.bind(
-  mainMod .. ' + P',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call plugin:display-config toggle',
-  { description = 'Display Config' }
-)
+-- v4 插件绑定（rbw-provider / nostr-chat / display-config）在 v5 里没有对应：
+-- v5 插件是全新的 Lua 插件体系，v4 的 Quickshell 插件不能继续用。
+-- 找到 v5 插件后按 `noctalia msg plugin <author/plugin:entry> all toggle` 重新绑定：
+-- hl.bind(mainMod .. ' + SHIFT + P', hl.dsp.exec_cmd 'noctalia msg plugin <author/plugin:entry> all toggle', { description = 'Password Manager' })
+-- hl.bind(mainMod .. ' + G', hl.dsp.exec_cmd 'noctalia msg plugin <author/plugin:entry> all toggle', { description = 'Janet' })
+-- hl.bind(mainMod .. ' + P', hl.dsp.exec_cmd 'noctalia msg plugin <author/plugin:entry> all toggle', { description = 'Display Config' })
 hl.bind(
   mainMod .. ' + ALT + L',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call lockScreen lock',
+  hl.dsp.exec_cmd 'noctalia msg session lock',
   { locked = true, description = 'Lock Screen' }
 )
+-- Audio chooser：v5 没有 launcher 插件式的音频选择器，改用控制中心的 audio 页
 hl.bind(
   mainMod .. ' + A',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call plugin:audio-provider toggle',
+  hl.dsp.exec_cmd 'noctalia msg panel-toggle control-center audio',
   { description = 'Audio Chooser' }
 )
 
@@ -243,28 +236,28 @@ hl.bind(mainMod .. ' + ALT + S', hl.dsp.exec_cmd 'pkill orca || exec orca', { lo
 -- 音频 / 媒体 / 亮度（Noctalia OSD）
 hl.bind(
   'XF86AudioRaiseVolume',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call volume increase',
+  hl.dsp.exec_cmd 'noctalia msg volume-up',
   { locked = true, repeating = true }
 )
 hl.bind(
   'XF86AudioLowerVolume',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call volume decrease',
+  hl.dsp.exec_cmd 'noctalia msg volume-down',
   { locked = true, repeating = true }
 )
-hl.bind('XF86AudioMute', hl.dsp.exec_cmd 'noctalia-shell ipc call volume muteOutput', { locked = true })
-hl.bind('XF86AudioMicMute', hl.dsp.exec_cmd 'noctalia-shell ipc call volume muteInput', { locked = true })
-hl.bind('XF86AudioPlay', hl.dsp.exec_cmd 'noctalia-shell ipc call media playPause', { locked = true })
-hl.bind('XF86AudioStop', hl.dsp.exec_cmd 'noctalia-shell ipc call media stop', { locked = true })
-hl.bind('XF86AudioPrev', hl.dsp.exec_cmd 'noctalia-shell ipc call media previous', { locked = true })
-hl.bind('XF86AudioNext', hl.dsp.exec_cmd 'noctalia-shell ipc call media next', { locked = true })
+hl.bind('XF86AudioMute', hl.dsp.exec_cmd 'noctalia msg volume-mute', { locked = true })
+hl.bind('XF86AudioMicMute', hl.dsp.exec_cmd 'noctalia msg mic-mute', { locked = true })
+hl.bind('XF86AudioPlay', hl.dsp.exec_cmd 'noctalia msg media toggle', { locked = true })
+hl.bind('XF86AudioStop', hl.dsp.exec_cmd 'noctalia msg media stop', { locked = true })
+hl.bind('XF86AudioPrev', hl.dsp.exec_cmd 'noctalia msg media previous', { locked = true })
+hl.bind('XF86AudioNext', hl.dsp.exec_cmd 'noctalia msg media next', { locked = true })
 hl.bind(
   'XF86MonBrightnessUp',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call brightness increase',
+  hl.dsp.exec_cmd 'noctalia msg brightness-up',
   { locked = true, repeating = true }
 )
 hl.bind(
   'XF86MonBrightnessDown',
-  hl.dsp.exec_cmd 'noctalia-shell ipc call brightness decrease',
+  hl.dsp.exec_cmd 'noctalia msg brightness-down',
   { locked = true, repeating = true }
 )
 
