@@ -136,11 +136,12 @@
               zeroomega
             ];
 
-          presets.betterfox.enable = true;
-
+          # Betterfox 的 prefs 在 betterfox.nix 里（静态 attrset），不开 preset：
+          # presets.betterfox 是求值期 readFile 一个 fetchFromGitHub 的输出，也就是 IFD。
           settings = {
             "zen.welcome-screen.seen" = true;
             "extensions.autoDisableScopes" = 0; # 允许 profile 目录里软链进来的 XPI 自动启用
+            # 与 betterfox.nix 里的同名键重复（同为 false，模块系统按等值合并）
             "browser.shell.checkDefaultBrowser" = false;
             "intl.locale.requested" = "zh-CN,en-US"; # 浏览器语言
             "intl.accept_languages" = "zh-CN,zh,en-US,en"; # 网站语言
@@ -220,7 +221,7 @@
   # 安装入口：桌面场景/机器文件里 `imports = with self.<class>; [ zen-browser ]`。
   # zen-browser 的配置只有 Home Manager 实现，系统侧只是把它挂到主用户的 HM 上
   # （`hm` 别名见 modules/home/home.nix）。另外两个文件
-  # （keybinding.nix / spaces.nix）只是同一个 homeModules.zen-browser 的补充。
+  # （betterfox.nix / keybinding.nix / spaces.nix）只是同一个 homeModules.zen-browser 的补充。
   flake.nixosModules.zen-browser = {
     hm.imports = [ self.homeModules.zen-browser ];
   };
