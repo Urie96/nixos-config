@@ -181,9 +181,10 @@ in
           # 等 required checks 通过后由 GitHub 自己 squash 合并；
           # 只在 github / gitea 上有效。
           autoMergeMethod = "squash";
-          # nixpkgs 单独按月更新（任务 2b）；old-nixpkgs 是刻意钉住的回退版本。
+          # nixpkgs 单独按月更新（任务 2b）；nixpkgs-stable 是刻意钉住的稳定版，
+          # 升级 nixos-26.11 → 下一个稳定版时手动改 URL 并单独更新。
           excludeInputs = [
-            "old-nixpkgs"
+            "nixpkgs-stable"
             "nixpkgs"
           ];
           # perInput = true;

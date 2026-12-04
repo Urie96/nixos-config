@@ -69,7 +69,13 @@
 
       # macOS 自带的 /usr/bin 工具没有 nix 包。用一个只放软链的包把它们变成 runtimeInputs，
       # 这样 `inheritPath = false` 之后 PATH 仍然是完整的，脚本正文不必改写成绝对路径。
-      systemTools = pkgs.runCommandLocal "tinycast-macos-tools" { } ''
+      #
+      # 这里的三个 build 期产物（tools / settings.json / custom-commands.hex）用
+      # runCommand 而不是 runCommandLocal：它们是 aarch64-darwin 的 drv，在 x86 上
+      # 构建时 runLocal 的 preferLocalBuild 本来就用不上（本地根本没这个 platform），
+      # 而 allowSubstitutes = false 会让它们永远进不了 cache，每次构建都得在 darwin
+      # builder 上重跑。同 modules/wrappers/neovim/checks.nix、modules/features/mitmproxy。
+      systemTools = pkgs.runCommand "tinycast-macos-tools" { } ''
         mkdir -p $out/bin
         for tool in open pbcopy pbpaste osascript say lsappinfo; do
           ln -s /usr/bin/$tool $out/bin/$tool
@@ -200,7 +206,7 @@
       # 落盘前排成人类可读的 JSON（App 自己也是两空格缩进、键排序），方便 diff。
       settingsRaw = pkgs.writeText "tinycast-settings.raw.json" (builtins.toJSON effectiveSettings);
       settingsJSON =
-        pkgs.runCommandLocal "tinycast-settings.json"
+        pkgs.runCommand "tinycast-settings.json"
           {
             nativeBuildInputs = [ pkgs.jq ];
           }
@@ -211,7 +217,7 @@
       commandsJSON = pkgs.writeText "tinycast-custom-commands.json" (builtins.toJSON records);
 
       # `defaults write -data` 要十六进制：构建期把文件翻成 hex，激活脚本只负责搬运。
-      commandsHex = pkgs.runCommandLocal "tinycast-custom-commands.hex" { } ''
+      commandsHex = pkgs.runCommand "tinycast-custom-commands.hex" { } ''
         ${lib.getExe' pkgs.coreutils "od"} -An -tx1 -v ${commandsJSON} | ${lib.getExe' pkgs.coreutils "tr"} -d ' \n' > $out
       '';
     in
@@ -233,8 +239,13 @@
 
         domain = lib.mkOption {
           type = lib.types.str;
-          default = "com.tinycast.app";
-          description = "UserDefaults 的域；本文档用的是稳定通道，Dev 构建是 com.tinycast.app.dev。";
+          default = "com.abueammar.tinycast";
+          description = ''
+            UserDefaults 的域，同时也是 App 的 bundle id（脚本里的 `defaults write`、
+            `osascript tell application id`、`open -b` 都用它）。上游 0.13 起把 bundle id 从
+            `com.tinycast.app` 搬到了 `com.abueammar.tinycast`，旧域只剩一份没人读的迁移备份；
+            beta 是 `com.abueammar.tinycast.beta`，Dev 是 `com.abueammar.tinycast.dev`。
+          '';
         };
 
         settings = lib.mkOption {
@@ -288,7 +299,7 @@
               if ! [[ -v DRY_RUN ]] && /usr/bin/pgrep -x Tinycast > /dev/null 2>&1; then
                 # 退出必须是 Apple Event：SIGTERM 绕过 applicationShouldTerminate（笔记草稿的
                 # 300ms debounce）和 applicationWillTerminate（Hyper key 的 caps 重映射不会归还）。
-                if /usr/bin/osascript -e 'tell application id "${cfg.domain}" to quit' 2>/dev/null; then
+                if tinycastQuitError=$(/usr/bin/osascript -e 'tell application id "${cfg.domain}" to quit' 2>&1); then
                   for _ in {1..15}; do
                     /usr/bin/pgrep -x Tinycast > /dev/null 2>&1 || break
                     /bin/sleep 0.2
@@ -296,7 +307,7 @@
                 fi
 
                 if /usr/bin/pgrep -x Tinycast > /dev/null 2>&1; then
-                  echo "tinycast: 自定义命令已写入，但退出请求被拒绝（多半是没授权自动化）；手动重启 Tinycast 才会生效"
+                  echo "tinycast: 自定义命令已写入，但退出请求失败（''${tinycastQuitError:-osascript 没有输出}）；手动重启 Tinycast 才会生效"
                 else
                   # 先试 login item 的 launchd job：`open` 算“用户启动”，AppCore 会顺手弹启动器。
                   # App 换过路径时 label 可能还不存在，所以下面要有退路。

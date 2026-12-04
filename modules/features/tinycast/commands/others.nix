@@ -3,7 +3,7 @@
 # 命令在这里用 Nix 写，再由模块序列化成 JSON 写进 UserDefaults —— 因为这条链路走不了
 # settings.json：settings-file 的硬约束是「内容永不进文件」，自定义命令存在
 # UserDefaults 的 `customCommands` 键下（一段 JSON Data），域是 bundle id
-# `com.tinycast.app`。
+# `com.abueammar.tinycast`。
 #
 # 每条命令的 `text` 就是脚本正文，内联在这里，不再有外部 .sh 文件：
 #   - shebang 由 `writeShellApplication` 负责（绝对路径的 nix bash），所以正文里不要写；

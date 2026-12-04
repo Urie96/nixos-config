@@ -170,17 +170,25 @@ in
       # 直接从 mitmproxy 包里取它内置的 DEFAULT_DHPARAM，避免它往 confdir 里自己写
       # 一份（也可以在 build 期省掉，让 mitmproxy 首次启动时写；预置是为了让
       # ~/.mitmproxy 的内容完全由 HM 决定）。
-      dhparamPem = pkgs.runCommandLocal "mitmproxy-dhparam.pem" { } ''
+      #
+      # 用 runCommand 而不是 runCommandLocal：这里的输入是 **目标平台** 的
+      # python（orangepi5plus / rpi4 这些 aarch64 机器的配置在 x86 上求值时，
+      # 这个 drv 的 system 就是 aarch64-linux，属于「异架构原生构建」而不是交叉
+      # 编译），应该交给能构建 aarch64-linux 的 builder 去跑；而 runCommandLocal
+      # = preferLocalBuild + allowSubstitutes = false，在 x86 上会先尝试本地：
+      # 本机把 aarch64 注册进 extra-platforms（binfmt）时，它会先把整个 aarch64
+      # python 闭包拉到本地再用 qemu 跑一遍，之后才轮到远程 builder；同时这个
+      # 输出永远不能从 cache 取（见 modules/wrappers/neovim/checks.nix 里同样的坑）。
+      dhparamPem = pkgs.runCommand "mitmproxy-dhparam.pem" { } ''
         ${pkgs.python3.withPackages (ps: [ ps.mitmproxy ])}/bin/python -c \
           'from mitmproxy.certs import DEFAULT_DHPARAM; import sys; sys.stdout.buffer.write(DEFAULT_DHPARAM)' > $out
       '';
 
       # 只含证书的 p12（mitm.it 下载用）。证书是公开的，所以在 build 时生成。
-      caCertP12 =
-        pkgs.runCommandLocal "mitmproxy-ca-cert.p12" { nativeBuildInputs = [ pkgs.openssl ]; }
-          ''
-            openssl pkcs12 -export -nokeys -in ${caCertPem} -out $out -passout pass:
-          '';
+      # 同样用 runCommand：输入里的 openssl 是目标平台的包，没有理由强制本地构建。
+      caCertP12 = pkgs.runCommand "mitmproxy-ca-cert.p12" { nativeBuildInputs = [ pkgs.openssl ]; } ''
+        openssl pkcs12 -export -nokeys -in ${caCertPem} -out $out -passout pass:
+      '';
 
       # 合一的 CA（私钥 + 证书）。sops-nix 部署在 /run/secrets（tmpfs），这里只软链，
       # 私钥既不进 store 也不长期落盘；重启后 sops 重新部署，软链自动继续有效。
@@ -190,8 +198,7 @@ in
       home.packages = [ pkgs.mitmproxy ];
 
       home.file = {
-        ".mitmproxy/config.yaml".source =
-          (pkgs.formats.yaml { }).generate "mitmproxy-config.yaml" settings;
+        ".mitmproxy/config.yaml".source = (pkgs.formats.yaml { }).generate "mitmproxy-config.yaml" settings;
         ".mitmproxy/keys.yaml".source = keysYaml;
 
         # 目录软链到 store（recursive 默认 false = 整个目录一个软链）。

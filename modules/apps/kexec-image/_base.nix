@@ -71,6 +71,12 @@ let
   # 只把上面这些模块（含依赖）的 .ko 拷进一个精简的模块树，交给
   # system.modulesTree。stage-1 的 makeModulesClosure 会再从这个树里按依赖
   # 取一次，aggregateModules 会重新跑 depmod 生成 modules.dep。
+  #
+  # 这里用 runCommand + preferLocalBuild（而不是 runCommandLocal）：本 deriver 的
+  # system 就是求值的 system（`inherit system`，永远跟构建机同构），而且输入里带着
+  # 整棵 kernel.modules 树（144MB），本地拷一遍比先把它传给远程 builder 再传回来便宜。
+  # 注意 preferLocalBuild 不影响可替换性（allowSubstitutes 默认 true），
+  # 所以 CI 构建过的结果仍能从 cache 命中——与 runCommandLocal 的关键区别。
   minimalKernelModules =
     pkgs.runCommand "kernel-modules-minimal-${kernel.version}"
       {

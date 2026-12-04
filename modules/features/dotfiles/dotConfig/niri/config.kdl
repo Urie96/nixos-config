@@ -68,7 +68,7 @@ layout {
     }
 }
 
-spawn-at-startup "noctalia-shell"
+spawn-at-startup "noctalia"
 
 // https://yalter.github.io/niri/Configuration:-Animations
 animations {
