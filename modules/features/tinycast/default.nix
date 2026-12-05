@@ -327,13 +327,19 @@
                     # `open -a kitty` 拉起的 kitty、以及 kitty 里 `launch ... nvim` 起的 nvim 都拿到
                     # 这份 PATH，nvim 的 pbcopy provider 找不到 pbcopy，复制静默失败。
                     # 所以拉起 App 前先用 `env -i` 换成 GUI 进程该有的最小环境。
-                    openClean=${lib.getExe' pkgs.coreutils "env"} -i \
-                      HOME=${lib.escapeShellArg config.home.homeDirectory} \
-                      USER=${lib.escapeShellArg config.home.username} \
-                      LOGNAME=${lib.escapeShellArg config.home.username} \
-                      PATH=/usr/bin:/bin:/usr/sbin:/sbin
-                    $openClean /usr/bin/open ${lib.escapeShellArg appPath} 2>/dev/null \
-                      || $openClean /usr/bin/open -b ${cfg.domain} 2>/dev/null \
+                    # 必须是函数而不是 `openClean=env -i ...` 这种赋值：赋值行里
+                    # `-i` 之后还有别的词，bash 会把第一个词当赋值、`-i` 当成要执行的
+                    # 命令（`-i: command not found`，exit 127 直接把整个 switch 拖挂）。
+                    openClean() {
+                      ${lib.getExe' pkgs.coreutils "env"} -i \
+                        HOME=${lib.escapeShellArg config.home.homeDirectory} \
+                        USER=${lib.escapeShellArg config.home.username} \
+                        LOGNAME=${lib.escapeShellArg config.home.username} \
+                        PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+                        "$@"
+                    }
+                    openClean /usr/bin/open ${lib.escapeShellArg appPath} 2>/dev/null \
+                      || openClean /usr/bin/open -b ${cfg.domain} 2>/dev/null \
                       || echo "tinycast: 没能自动拉起，手动开一下；App 换了路径，顺手把「登录时启动」重新打开"
                   fi
                 fi
