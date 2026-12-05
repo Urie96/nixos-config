@@ -29,7 +29,7 @@
         nixbot
         # aarch64-linux 派给 orangepi5plus，aarch64-darwin 派给 mac-mini
         nix-builders-client
-        # Switch 游戏文件处理工具；prod.keys 的 clan var 在模块里声明
+        # Switch 游戏文件处理工具；prod.keys 路径在模块里写死
         hacbrewpacklz
         fail2ban
       ];

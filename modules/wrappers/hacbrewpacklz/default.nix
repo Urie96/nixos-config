@@ -71,34 +71,12 @@
 
   # 通用的 install 模块只负责声明 `wrappers.hacbrewpacklz.*`，
   # 真正装进 environment.systemPackages 要靠 enable 打开。
-  # prod.keys 的声明也放在这里，机器配置只导入本模块，不用再写一遍。
+  # prod.keys 的路径也放在这里，机器配置只导入本模块，不用再写一遍。
   flake.nixosModules.hacbrewpacklz =
-    { config, ... }:
     {
+      # Switch 的 prod.keys 是明文常量，直接随本文件提交（同目录的 prod.keys），
+      # 不再走 clan vars / sops-nix：wrapper 拿 toString 后的 store 路径当 `-k <keyset>`。
       wrappers.hacbrewpacklz.enable = true;
-
-      # Switch 的 prod.keys 是从机器导出来的固定文件，不是随机生成的，所以 generator
-      # 的 script 直接失败：值用
-      #   clan vars set home-server switch-keys/prod.keys \
-      #     < /home/urie/Downloads/switch/prod.keys
-      # 写入（不加 --regenerate）。这样 `clan machines update` 会把它上传到
-      # /var/lib/sops-nix，再由 sops-nix 解到 /run/secrets/vars/... 下。
-      # 用 clan vars 而不是直接 sops 文件，是因为 clan 会按机器/用户 age key
-      # 管理收件人，并自动上传。
-      clan.core.vars.generators.switch-keys = {
-        files."prod.keys" = {
-          # hacbrewpacklz 由主用户交互运行，所以 secret 要归主用户所有。
-          owner = config.my.mainUser.name;
-          mode = "0400";
-        };
-        script = ''
-          echo "switch-keys/prod.keys 要从 Switch 导出后用 clan vars set 写入，不能自动生成" >&2
-          exit 1
-        '';
-      };
-
-      # wrapper 拿这个路径当 `-k <keyset>`，也就是 /run/secrets/vars/... 下解密后的那份。
-      wrappers.hacbrewpacklz.keyFile =
-        config.clan.core.vars.generators.switch-keys.files."prod.keys".path;
+      wrappers.hacbrewpacklz.keyFile = toString ./prod.keys;
     };
 }
