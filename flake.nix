@@ -8,10 +8,7 @@
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
-    # 稳定版 nixpkgs（nixos-26.11 发布分支），给 modules/overlays/stable-packages.nix 里
-    # 钉住的包用。用 github: 而不是 channels.nixos.org 的 tarball：内容一样，
-    # 但 tarball 走代理只有 ~100KB/s，拉一次要几十分钟。
-    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-26.11";
+    nixpkgs-stable.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst";
 
     nix-on-droid.url = "github:Urie96/nix-on-droid/testing";
     nix-on-droid.inputs.nixpkgs.follows = "nixpkgs";
