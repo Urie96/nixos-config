@@ -39,7 +39,6 @@
 
     llm-agents.url = "github:numtide/llm-agents.nix";
     llm-agents.inputs.nixpkgs.follows = "nixpkgs";
-    llm-agents.inputs.treefmt-nix.follows = "treefmt-nix";
 
     niks3.url = "github:Mic92/niks3";
     niks3.inputs.nixpkgs.follows = "nixpkgs";
@@ -97,7 +96,6 @@
 
     strace-macos.url = "github:Mic92/strace-macos";
     strace-macos.inputs.nixpkgs.follows = "nixpkgs";
-    strace-macos.inputs.treefmt-nix.follows = "treefmt-nix";
     strace-macos.inputs.flake-parts.follows = "flake-parts";
 
     system-manager.url = "github:numtide/system-manager";
@@ -112,7 +110,6 @@
 
     nixbot.url = "git+https://github.com/Mic92/nixbot?shallow=1&ref=main";
     nixbot.inputs.nixpkgs.follows = "nixpkgs";
-    nixbot.inputs.treefmt-nix.follows = "treefmt-nix";
 
     nixos-wsl.url = "github:nix-community/NixOS-WSL/main";
     nixos-wsl.inputs.nixpkgs.follows = "nixpkgs";

@@ -167,6 +167,22 @@ in
         ) keybindings
       );
 
+      # 顶层 pkgs.mitmproxy 是 nixpkgs 已经处理好的那一份：它内部把 aioquic 钉在
+      # aioquic_1_2（pkgs/by-name/mi/mitmproxy/package.nix 的 overrideScope），
+      # 并且有二进制缓存。不要换回 python3Packages.mitmproxy —— 那一份仍用
+      # aioquic 1.3.0 且被标成 meta.broken（aioquic 1.3 把 `_get_or_create_stream`
+      # 改成返回 context manager，mitmproxy 12.3.1 的 HTTP/3 层会
+      # `AttributeError: '_GeneratorContextManager' object has no attribute 'ended'`），
+      # 而 broken 的包没有缓存，只能本地连测试重编译；用 overrideScope 自己拼一套
+      # 同理，python3.14-mitmproxy 的 drv 会变，缓存也就命不中。
+      #
+      # 但 pkgs.mitmproxy 是 toPythonApplication，passthru.pythonModule = false，
+      # 不能直接塞进 withPackages。所以只借它的依赖清单（requiredPythonModules
+      # 全部来自缓存，含 aioquic 1.2）拼一个 python 环境，再用 PYTHONPATH 把
+      # 它自己的 site-packages 接上，这样 import 常量不需要重编 mitmproxy。
+      mitmproxyPython = pkgs.python3.withPackages (_: pkgs.mitmproxy.requiredPythonModules);
+      mitmproxySitePackages = "${pkgs.mitmproxy}/${pkgs.python3.sitePackages}";
+
       # 直接从 mitmproxy 包里取它内置的 DEFAULT_DHPARAM，避免它往 confdir 里自己写
       # 一份（也可以在 build 期省掉，让 mitmproxy 首次启动时写；预置是为了让
       # ~/.mitmproxy 的内容完全由 HM 决定）。
@@ -180,7 +196,7 @@ in
       # python 闭包拉到本地再用 qemu 跑一遍，之后才轮到远程 builder；同时这个
       # 输出永远不能从 cache 取（见 modules/wrappers/neovim/checks.nix 里同样的坑）。
       dhparamPem = pkgs.runCommand "mitmproxy-dhparam.pem" { } ''
-        ${pkgs.python3.withPackages (ps: [ ps.mitmproxy ])}/bin/python -c \
+        PYTHONPATH=${mitmproxySitePackages} ${mitmproxyPython}/bin/python -c \
           'from mitmproxy.certs import DEFAULT_DHPARAM; import sys; sys.stdout.buffer.write(DEFAULT_DHPARAM)' > $out
       '';
 
