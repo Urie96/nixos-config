@@ -149,6 +149,13 @@
           "aarch64-darwin"
         ];
 
+        # 并发构建上限（默认 = CPU 核数 = 16）。这台机的根盘是 DRAM-less 的
+        # Kingston NV2，十几个 nix build 同时解 cargo vendor / pnpm store
+        # 会把写带宽写满，叠上 btrfs 元数据紧张时整机会卡在
+        # btrfs_reserve_metadata_bytes（详见 modules/machines/home-server.nix）。
+        # 4 个并发已足够跑满这些 Rust/Node 构建的编译并行度。
+        buildConcurrency = 4;
+
         # Optional nix-eval-jobs settings.
         evalWorkerCount = 2; # limit the number of concurrent evaluation workers
         evalMaxMemorySize = 4096; # per-worker memory limit in MiB

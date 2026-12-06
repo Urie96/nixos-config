@@ -13,51 +13,64 @@
   boot.kernelModules = [ "kvm-amd" ];
   boot.extraModulePackages = [ ];
 
+  # btrfs 上关掉 atime：relatime 下「读文件」也会 touch_atime -> btrfs_dirty_inode，
+  # 在 metadata 紧张时会把读操作也变成需要预留元数据的事务（背景见
+  # modules/machines/home-server.nix）。所有挂载点（含 vfat /boot）统一加 noatime。
   fileSystems."/" =
     { device = "/dev/disk/by-uuid/d30eb1e9-f993-4657-8c24-8eabe3005091";
       fsType = "btrfs";
-      options = [ "subvol=@" ];
+      options = [ "subvol=@" "noatime" ];
     };
 
   fileSystems."/var/lib" =
     { device = "/dev/disk/by-uuid/d30eb1e9-f993-4657-8c24-8eabe3005091";
       fsType = "btrfs";
-      options = [ "subvol=@varlib" ];
+      options = [ "subvol=@varlib" "noatime" ];
     };
 
   fileSystems."/var/log" =
     { device = "/dev/disk/by-uuid/d30eb1e9-f993-4657-8c24-8eabe3005091";
       fsType = "btrfs";
-      options = [ "subvol=@varlog" ];
+      options = [ "subvol=@varlog" "noatime" ];
     };
 
   fileSystems."/mnt/btr_pool" =
     { device = "/dev/disk/by-uuid/d30eb1e9-f993-4657-8c24-8eabe3005091";
       fsType = "btrfs";
+      options = [ "noatime" ];
     };
 
   fileSystems."/home" =
     { device = "/dev/disk/by-uuid/d30eb1e9-f993-4657-8c24-8eabe3005091";
       fsType = "btrfs";
-      options = [ "subvol=@home" ];
+      options = [ "subvol=@home" "noatime" ];
     };
 
   fileSystems."/boot" =
     { device = "/dev/disk/by-uuid/2F52-C8E4";
       fsType = "vfat";
-      options = [ "fmask=0022" "dmask=0022" ];
+      options = [ "fmask=0022" "dmask=0022" "noatime" ];
     };
 
   fileSystems."/home/urie/app" =
     { device = "/dev/disk/by-uuid/d30eb1e9-f993-4657-8c24-8eabe3005091";
       fsType = "btrfs";
-      options = [ "subvol=@mydata" ];
+      options = [ "subvol=@mydata" "noatime" ];
     };
 
   fileSystems."/mnt/btr_backup" =
     { device = "/dev/disk/by-uuid/fd34c28c-d7bf-435e-a2c5-0875502391b5";
       fsType = "btrfs";
-      options = [ "subvol=@backup" "nofail" ];
+      options = [ "subvol=@backup" "nofail" "noatime" ];
+    };
+
+  # 外挂机械盘（sda1，btrfs label myHDD）上的自用数据子卷（游戏、杂项）。
+  # 与 btrbk 的备份目标 @backup 分开，避免被备份清理逻辑牵连；
+  # nofail：硬盘没插时不阻塞启动。
+  fileSystems."/mnt/hdd" =
+    { device = "/dev/disk/by-uuid/fd34c28c-d7bf-435e-a2c5-0875502391b5";
+      fsType = "btrfs";
+      options = [ "subvol=@data" "nofail" "x-systemd.device-timeout=10s" "noatime" ];
     };
 
   swapDevices =
