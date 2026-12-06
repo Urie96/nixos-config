@@ -33,7 +33,7 @@ let
     };
 in
 {
-  flake.nixosModules.nix-daemon = {
+  flake.nixosModules.nix-daemon = { lib, ... }: {
     imports = [ nixCommon ];
     nix = {
       gc = {
@@ -52,7 +52,13 @@ in
           "root"
         ];
 
-        fallback = true;
+        # 远程 builder（/etc/nix/machines：orangepi5plus=aarch64-linux、
+        # macmini=aarch64-darwin）挂了就让构建直接失败，不要悄悄退回到
+        # 本机编译。本机是 x86_64-linux 且没注册 binfmt，跨架构构建本来就会被
+        # 平台检查挡掉（error: platform mismatch），但同架构的远程 builder 一旦
+        # 加进来，fallback = true 会真的改用本地 CPU。
+        # mkForce：srvos 那边也定义了 fallback，默认值不同就会冲突。
+        fallback = lib.mkForce false;
         warn-dirty = false;
         auto-optimise-store = true;
       };

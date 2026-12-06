@@ -57,21 +57,14 @@
       ];
 
       services.btrfs.autoScrub.enable = true;
-      nix.gc.automatic = lib.mkForce false;
 
-      # 外挂机械盘（sda1，btrfs label myHDD）上的自用数据子卷（游戏、杂项）。
-      # 与 btrbk 的备份目标 @backup 分开，避免被备份清理逻辑牵连；
-      # nofail：硬盘没插时不阻塞启动。
-      fileSystems."/mnt/hdd" = {
-        device = "/dev/disk/by-uuid/fd34c28c-d7bf-435e-a2c5-0875502391b5";
-        fsType = "btrfs";
-        options = [
-          "subvol=@data"
-          "nofail"
-          "x-systemd.device-timeout=10s"
-          "noatime"
-        ];
-      };
+      # 这台机器曾经关掉 nix.gc（`nix.gc.automatic = lib.mkForce false`），
+      # 结果 /nix/store 涨到 386k 个路径、根盘 87% 满，btrfs metadata（DUP 17GiB）
+      # 被填到 97%：此时每个文件操作都要在 btrfs_reserve_metadata_bytes 里等
+      # 元数据预留，内核栈是 start_transaction -> btrfs_dirty_inode，
+      # 建一个空文件要 150ms+（实测 300 个空文件 47s），pi 退出、fish 的
+      # yazi(r) 退出、启动都卡在磁盘上。所以恢复成各机器共享的默认值
+      # （modules/system/nix-daemon.nix：weekly + --delete-older-than 10d）。
 
       # 挂载点本身必须归 root：aria2 / tgdl 的下载目录建在它下面（/mnt/hdd/downloads/*），
       # 由 systemd-tmpfiles 以 root 创建并 chown 给服务用户。systemd-tmpfiles 带

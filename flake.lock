@@ -713,15 +713,15 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1795371335,
-        "narHash": "sha256-3Xq+XlDu5l+UJ0cc+Jigs84+tz7Qu92NgXVHgJwC52M=",
-        "rev": "619c39f6eac5d1ed6b8f073a9414baf7034b2356",
+        "lastModified": 1796288735,
+        "narHash": "sha256-kTFKIqEYYC5XSV9vsMic8DpG/0cu+c0KPrglSt/AA0E=",
+        "rev": "dd3cfcafd3168dacca0c76edcb40f60247041ade",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-26.11pre1126808.619c39f6eac5/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixexprs.tar.zst"
       },
       "original": {
         "type": "tarball",
-        "url": "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
+        "url": "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst"
       }
     },
     "nmd": {
@@ -770,11 +770,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796380653,
-        "narHash": "sha256-yE8rsskr8p6tWVso399FGqX10wEx9vVYPGwAZ/RHQq4=",
+        "lastModified": 1796584830,
+        "narHash": "sha256-CtgLcm+XFnJSQIn+nSSWt8PNprrapn5xU45oChPtm/s=",
         "owner": "Urie96",
         "repo": "nur-packages",
-        "rev": "49f1647d4f46a1939967a8e75aa4c6dee8394911",
+        "rev": "ea17fd95b0f7c58f04c61fce458396680f592539",
         "type": "github"
       },
       "original": {
