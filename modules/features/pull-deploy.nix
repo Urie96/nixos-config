@@ -327,7 +327,7 @@ in
 
   # ── nix-on-droid ─────────────────────────────────────────────────────
   #
-  # 任务本身交给 modules/options/cron.nix（supercronic + runit），这里只声明一个
+  # 任务本身交给 modules/options/cron.nix（supercronic + dinit），这里只声明一个
   # cron job。注意会话必须在（app 开着 + termux-wake-lock），新的 activation 也要
   # 下一个 session 才完全生效。
   flake.droidModules.pull-deploy =
@@ -353,10 +353,10 @@ in
           nix build --no-link "$want"
           # activate 自己会 nix-env --profile /nix/var/nix/profiles/nix-on-droid --set。
           "$want/activate"
-          # 这里不需要（也不该）重启 cron：crontab 走稳定的 /etc 路径，activation 的
-          # cronReload 步骤会 `sv 2 cron` 让 supercronic 重读；USR2 只停调度、等本任务
-          # 结束后才重读，不会杀掉正在跑这次激活的 pull-deploy。详见
-          # modules/options/cron.nix 顶部注释。
+          # 这里不需要（也不该）重启 cron：crontab 走稳定的 /etc 路径，dinit-start
+          # 应用完描述后会 `dinitctl signal USR2 cron` 让 supercronic 重读；USR2 只
+          # 停调度、等本任务结束后才重读，不会杀掉正在跑这次激活的 pull-deploy。
+          # 详见 modules/options/cron.nix 顶部注释。
         '';
       };
     in

@@ -84,6 +84,7 @@
     {
       imports = with self.droidModules; [
         base
+        dinit
         audio
         update-dns
         rclone

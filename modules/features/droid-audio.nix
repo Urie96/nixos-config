@@ -1,31 +1,39 @@
 {
+  # pulseaudio 是 nix-on-droid 上的一个常驻用户服务，由 dinit 托管
+  # （见 modules/options/droid-dinit.nix）。
   flake.droidModules.audio =
     { pkgs, ... }:
 
-    {
-      runit.services.pulseaudio = {
-        enable = true;
-        execute.run = pkgs.writeScriptBin "pulseaudio-run" ''
-          #!${pkgs.runtimeShell}
+    let
+      pulseaudioRun = pkgs.writeScriptBin "pulseaudio-run" ''
+        #!${pkgs.runtimeShell}
 
-          # Ensure a fresh start every time: if a pid file exists, kill the
-          # recorded process (failures ignored) and remove the file. Otherwise
-          # a stale pid file (previous instance killed without cleanup) makes
-          # pulseaudio refuse to start.
+        # 每次都要干净地起：pid 文件还在就先杀掉记着的进程（失败忽略）再删文件，
+        # 否则 stale pid 文件会让 pulseaudio 拒绝启动。
 
-          runtime_dir="''${PULSE_RUNTIME_PATH:-/tmp/pulse-run}"
-          pid_file="$runtime_dir/pid"
+        runtime_dir="''${PULSE_RUNTIME_PATH:-/tmp/pulse-run}"
+        pid_file="$runtime_dir/pid"
 
-          if [ -f "$pid_file" ]; then
-            old_pid="$(${pkgs.coreutils}/bin/tr -d '[:space:]' < "$pid_file" 2>/dev/null || true)"
-            if [ -n "$old_pid" ]; then
-              kill "$old_pid" 2>/dev/null || true
-            fi
-            rm -f "$pid_file"
+        if [ -f "$pid_file" ]; then
+          old_pid="$(${pkgs.coreutils}/bin/tr -d '[:space:]' < "$pid_file" 2>/dev/null || true)"
+          if [ -n "$old_pid" ]; then
+            kill "$old_pid" 2>/dev/null || true
           fi
+          rm -f "$pid_file"
+        fi
 
-          exec /data/data/com.termux.nix/files/home/.local/state/nix/profile/bin/pulseaudio --daemonize=no
-        '';
+        exec /data/data/com.termux.nix/files/home/.local/state/nix/profile/bin/pulseaudio --daemonize=no
+      '';
+    in
+    {
+      home-manager.config.dinit.services.pulseaudio = {
+        command = pulseaudioRun;
+        # 崩溃后一直拉回来（dinit 默认 10 秒内 3 次就放弃）。
+        restart-limit-count = 0;
+        restart-delay = 1;
+        # 日志进内存环形缓冲，`dinitctl catlog pulseaudio` 看；不落盘，dinit 不轮转。
+        log-type = "buffer";
+        log-buffer-size = 65536;
       };
 
       build.activationAfter.installPulseaudio =
