@@ -26,7 +26,7 @@
       '';
     in
     {
-      home-manager.config.dinit.services.pulseaudio = {
+      hm.dinit.services.pulseaudio = {
         command = pulseaudioRun;
         # 崩溃后一直拉回来（dinit 默认 10 秒内 3 次就放弃）。
         restart-limit-count = 0;

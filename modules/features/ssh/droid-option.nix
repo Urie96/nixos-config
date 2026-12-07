@@ -1,7 +1,7 @@
 {
   # sshd 在 nix-on-droid 上是 dinit 管的系统服务（见 modules/options/droid-dinit.nix），
   # 不是 systemd（Android 上没有）。
-  flake.droidModules.common =
+  flake.droidModules.sshd =
     {
       config,
       lib,
@@ -118,7 +118,7 @@
 
         # 服务描述由 Home Manager 的 dinit 后端写进 ~/.config/dinit.d；
         # 实例由 modules/options/droid-dinit.nix 拉起。
-        home-manager.config.dinit.services.sshd = {
+        hm.dinit.services.sshd = {
           command = sshdRun;
           # sshd 崩溃了要一直拉回来，不要 dinit 默认的「10 秒内 3 次就放弃」。
           restart-limit-count = 0;

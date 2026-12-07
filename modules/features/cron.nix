@@ -44,7 +44,7 @@
 #     换 /etc/static 的指向，那个 inode 不变，收不到任何事件（实测）。
 { ... }:
 {
-  flake.droidModules.common =
+  flake.droidModules.cron =
     {
       config,
       lib,
@@ -57,35 +57,16 @@
       commandOf = c: if lib.isString c then c else lib.getExe c;
 
       crontabName = "supercronic-crontab";
-      crontabPath = "/etc/${crontabName}";
 
-      crontabText = lib.concatStringsSep "" (
-        lib.mapAttrsToList (name: job: ''
-          # ${name}
-          ${job.schedule} ${commandOf job.command}
-        '') cfg.jobs
+      crontabRaw = pkgs.writeText "nix-on-droid-crontab.in" (
+        lib.concatStringsSep "" (
+          lib.mapAttrsToList (name: job: ''
+            # ${name}
+            ${job.schedule} ${commandOf job.command}
+          '') cfg.jobs
+        )
       );
 
-      crontabRaw = pkgs.writeText "nix-on-droid-crontab.in" crontabText;
-
-      # 构建期用 `supercronic -test` 校验：某个 schedule 写错时 build 就失败，
-      # 而不是等到 reload 时 supercronic Fatal 退出、被 runsv 反复重启（服务整个
-      # 挂掉，且下一次 reload 也不会成功）。
-      #
-      # 用 runCommand 而不是 runCommandLocal：这是 **aarch64-linux** 的 drv，在 x86 上
-      # 求值/构建时 runLocal 的 preferLocalBuild 会先尝试本地 —— 把 aarch64 注册进
-      # extra-platforms（binfmt）的机器会先把整个 aarch64 supercronic 闭包拉下来用
-      # qemu 跑一遍，而 allowSubstitutes = false 又让这个文件永远进不了 cache。
-      # 同 modules/wrappers/neovim/checks.nix、modules/features/mitmproxy。
-      crontabFile = pkgs.runCommand "nix-on-droid-crontab" { } ''
-        ${lib.getExe pkgs.supercronic} -test ${crontabRaw}
-        cp ${crontabRaw} $out
-      '';
-
-      cronRun = pkgs.writeScriptBin "cron-run" ''
-        #!${pkgs.runtimeShell}
-        exec ${lib.getExe pkgs.supercronic} -passthrough-logs ${crontabPath}
-      '';
     in
     {
       options.cron.jobs = lib.mkOption {
@@ -111,25 +92,37 @@
 
       config = lib.mkIf (cfg.jobs != { }) {
         # /etc/<name> 是稳定路径，内容随 generation 原子换向。
-        environment.etc.${crontabName}.source = crontabFile;
+        # 构建期用 `supercronic -test` 校验：某个 schedule 写错时 build 就失败，
+        # 而不是等到 reload 时 supercronic Fatal 退出、被 runsv 反复重启（服务整个
+        # 挂掉，且下一次 reload 也不会成功）。
+        environment.etc.${crontabName}.source = pkgs.runCommand "nix-on-droid-crontab" { } ''
+          ${lib.getExe pkgs.supercronic} -test ${crontabRaw}
+          cp ${crontabRaw} $out
+        '';
 
-        home-manager.config.dinit.services.cron = {
-          command = cronRun;
-          # 崩溃后一直拉回来（dinit 默认 10 秒内 3 次就放弃）。
-          restart-limit-count = 0;
-          restart-delay = 1;
-          # 任务输出要留在盘上（部署失败时唯一的现场），所以落文件。dinit 不轮转，
-          # 日志在 dinit.logDir/cron.log，需要时自己清。
-          log-type = "file";
-          logfile = "${config.dinit.logDir}/cron.log";
+        hm.dinit = {
+          services.cron = {
+            command = pkgs.writeScriptBin "cron-run" ''
+              #!${pkgs.runtimeShell}
+              exec ${lib.getExe pkgs.supercronic} -passthrough-logs /etc/${crontabName}
+            '';
+            # 崩溃后一直拉回来（dinit 默认 10 秒内 3 次就放弃）。
+            restart-limit-count = 0;
+            restart-delay = 1;
+            # 任务输出要留在盘上（部署失败时唯一的现场），所以落文件。dinit 不轮转，
+            # 日志在 dinit.logDir/cron.log，需要时自己清。
+            log-type = "file";
+            logfile = "${config.dinit.logDir}/cron.log";
+          };
+
+          # crontab 是先换 /etc/static（activation 阶段的 setUpEtc）再由 dinit-start
+          # （activationAfter）统一应用描述；描述没变，所以要在应用之后显式让
+          # supercronic 重读 crontab。放在 dinit.afterApply 里：此时实例一定在跑。
+          afterApply = ''
+            ${lib.getExe' config.dinit.package "dinitctl"} signal USR2 cron > /dev/null 2>&1 || true
+          '';
         };
 
-        # crontab 是先换 /etc/static（activation 阶段的 setUpEtc）再由 dinit-start
-        # （activationAfter）统一应用描述；描述没变，所以要在应用之后显式让
-        # supercronic 重读 crontab。放在 dinit.afterApply 里：此时实例一定在跑。
-        home-manager.config.dinit.afterApply = ''
-          ${lib.getExe' config.dinit.package "dinitctl"} signal USR2 cron > /dev/null 2>&1 || true
-        '';
       };
     };
 }

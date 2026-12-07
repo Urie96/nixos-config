@@ -85,6 +85,7 @@
       imports = with self.droidModules; [
         base
         dinit
+        cron
         audio
         update-dns
         rclone

@@ -15,8 +15,6 @@
         HF_ENDPOINT = "https://hf-mirror.com";
       };
 
-      # 服务管理器：一个用户态 dinit 实例（modules/options/droid-dinit.nix）。
-      dinit.enable = true;
       # chroot container mode (upstream PR #538 naming); falls back to proot
       build.container.mode = "chroot";
       services.openssh.enable = true;

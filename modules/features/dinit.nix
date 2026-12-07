@@ -682,7 +682,9 @@ let
     in
     {
       options.dinit = {
-        enable = mkEnableOption "用用户实例的 dinit 管理 Home Manager 的服务";
+        enable = mkEnableOption "用用户实例的 dinit 管理 Home Manager 的服务" // {
+          default = true;
+        };
 
         package = mkOption {
           type = types.package;
