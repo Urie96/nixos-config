@@ -542,11 +542,11 @@
         "nmd": "nmd"
       },
       "locked": {
-        "lastModified": 1796655112,
-        "narHash": "sha256-6K8Dgb5/9zXoK8pkK9/2kAxBIWQG+CfrKSvahtuLoyE=",
+        "lastModified": 1796663948,
+        "narHash": "sha256-fk5cecdWgknEOOJXfvrD12vKo7pILn3amu74XaIpTSo=",
         "owner": "Urie96",
         "repo": "nix-on-droid",
-        "rev": "39313c194bb5d99295cd8e480e95d63b1e1705f8",
+        "rev": "6d1b273cb19ea9657671714b2b9c0f467769129a",
         "type": "github"
       },
       "original": {
