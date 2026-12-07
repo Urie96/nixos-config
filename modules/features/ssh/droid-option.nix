@@ -1,7 +1,8 @@
-{
-  # sshd 在 nix-on-droid 上是 dinit 管的系统服务（见 modules/options/droid-dinit.nix），
-  # 不是 systemd（Android 上没有）。
-  flake.droidModules.sshd =
+{ self, ... }:
+let
+  # nix-on-droid 系统层：服务端选项 + /etc 落点 + 主机密钥。sshd 本身不是
+  # systemd 服务（Android 上没有），服务描述在下面的 homeModule 里。
+  optionModule =
     {
       config,
       lib,
@@ -19,38 +20,6 @@
         mkOption
         types
         ;
-
-      # droid 的服务日志：吵但不常看的用 buffer（`dinitctl catlog sshd` 看），
-      # 落到 dinit.logDir 的文件对手机存储不友好（dinit 不轮转）。
-      # 见 modules/options/droid-dinit.nix 顶部。
-      sshdRun = pkgs.writeScriptBin "service-sshd-run" ''
-        #!${pkgs.runtimeShell}
-
-        # 先收掉可能以旧 master 形式活着的 sshd（上一代 dinit 被
-        # kill -9 时 sshd 会被 reparent 到 init 而继续跑，端口就占住了）。
-        # 只匹配 master（"sshd -D -e -f ..."），不碰会话进程
-        # （"sshd: user@pts/N"），所以已建立的连接不受影响。
-        master_pattern="sshd -D -e -f /etc/ssh/sshd_config"
-
-        for pid in $(${pkgs.procps}/bin/pgrep -f "$master_pattern" 2>/dev/null || true); do
-          kill "$pid" 2>/dev/null || true
-        done
-
-        # 等（有上限）旧 master 释放端口，赖着不走就 KILL。
-        waited=0
-        while ${pkgs.procps}/bin/pgrep -f "$master_pattern" > /dev/null 2>&1; do
-          if [ "$waited" -ge 20 ]; then
-            for pid in $(${pkgs.procps}/bin/pgrep -f "$master_pattern" 2>/dev/null || true); do
-              kill -KILL "$pid" 2>/dev/null || true
-            done
-            break
-          fi
-          ${pkgs.coreutils}/bin/sleep 1
-          waited=$((waited + 1))
-        done
-
-        exec ${pkgs.openssh}/bin/sshd -D -e -f /etc/ssh/sshd_config
-      '';
     in
     {
       options.services.openssh = {
@@ -105,20 +74,62 @@
           fi
         '';
 
-        # 如果 dinit 实例没被启用（或者 droid 模块没导入），别静默定义一个没人托管的服务。
-        assertions = [
-          {
-            assertion = config.dinit.enable or false;
-            message = ''
-              `services.openssh` 需要一个服务管理器。
-              Set `dinit.enable = true;`（modules/options/droid-dinit.nix）。
-            '';
-          }
+        environment.packages = [
+          pkgs.openssh
+          pkgs.procps
         ];
+      };
+    };
 
-        # 服务描述由 Home Manager 的 dinit 后端写进 ~/.config/dinit.d；
-        # 实例由 modules/options/droid-dinit.nix 拉起。
-        hm.dinit.services.sshd = {
+  # Home Manager 侧：dinit 托管的 sshd 服务（实例由
+  # modules/features/dinit.nix 的 droidModule 拉起）。enable 从系统层的
+  # `services.openssh` 读（osConfig 在 nix-on-droid 上由
+  # modules/home/home.nix 注入）。
+  homeModule =
+    {
+      lib,
+      osConfig,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = osConfig.services.openssh;
+
+      # droid 的服务日志：吵但不常看的用 buffer（`dinitctl catlog sshd` 看），
+      # 落到 $XDG_STATE_HOME/dinit 的文件对手机存储不友好（dinit 不轮转）。
+      # 见 modules/features/dinit.nix 顶部。
+      sshdRun = pkgs.writeScriptBin "service-sshd-run" ''
+        #!${pkgs.runtimeShell}
+
+        # 先收掉可能以旧 master 形式活着的 sshd（上一代 dinit 被
+        # kill -9 时 sshd 会被 reparent 到 init 而继续跑，端口就占住了）。
+        # 只匹配 master（"sshd -D -e -f ..."），不碰会话进程
+        # （"sshd: user@pts/N"），所以已建立的连接不受影响。
+        master_pattern="sshd -D -e -f /etc/ssh/sshd_config"
+
+        for pid in $(${pkgs.procps}/bin/pgrep -f "$master_pattern" 2>/dev/null || true); do
+          kill "$pid" 2>/dev/null || true
+        done
+
+        # 等（有上限）旧 master 释放端口，赖着不走就 KILL。
+        waited=0
+        while ${pkgs.procps}/bin/pgrep -f "$master_pattern" > /dev/null 2>&1; do
+          if [ "$waited" -ge 20 ]; then
+            for pid in $(${pkgs.procps}/bin/pgrep -f "$master_pattern" 2>/dev/null || true); do
+              kill -KILL "$pid" 2>/dev/null || true
+            done
+            break
+          fi
+          ${pkgs.coreutils}/bin/sleep 1
+          waited=$((waited + 1))
+        done
+
+        exec ${pkgs.openssh}/bin/sshd -D -e -f /etc/ssh/sshd_config
+      '';
+    in
+    {
+      config = lib.mkIf cfg.enable {
+        dinit.services.sshd = {
           command = sshdRun;
           # sshd 崩溃了要一直拉回来，不要 dinit 默认的「10 秒内 3 次就放弃」。
           restart-limit-count = 0;
@@ -126,11 +137,17 @@
           log-type = "buffer";
           log-buffer-size = 262144;
         };
-
-        environment.packages = [
-          pkgs.openssh
-          pkgs.procps
-        ];
       };
     };
+in
+{
+  # Home Manager 入口：服务描述由 HM 的 dinit 后端写进 ~/.config/dinit.d。
+  flake.homeModules.sshd = homeModule;
+
+  # droid 侧入口：系统层选项 + 把 home 模块挂到主用户的 HM 上
+  # （`hm` 别名见 modules/home/home.nix）。
+  flake.droidModules.sshd = {
+    imports = [ optionModule ];
+    hm.imports = [ self.homeModules.sshd ];
+  };
 }

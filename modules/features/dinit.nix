@@ -7,14 +7,14 @@
 # option（systemd 塞 `systemd.*`，dinix 塞 `dinit.*`），再自己渲染。也就是说
 # dinit 后端本来就应该由消费者提供，不需要也不应该改 HM 的 flake。
 #
-# nix-on-droid 侧（modules/options/droid-dinit.nix）只负责拉起一个用户 dinit
+# nix-on-droid 侧（本文件末尾的 `droidModule`）只负责拉起一个用户 dinit
 # 实例，服务描述全部由本模块写，所以渲染逻辑只在这里有一份。
 #
 # 约定（本模块的前提，不是它负责的事）：
 #   - 描述写到 `$XDG_CONFIG_HOME/dinit.d`，这是 dinit 用户实例的默认服务目录；
-#   - 已经有一个 `dinit --user` 在跑（`dinit.d` 是它的默认目录，不需要额外参数）；
 #   - 谁来拉起这个 dinit 由系统侧决定（登录钩子、会话级 dinit 服务……），
-#     本模块不做。
+#     本模块只提供 `dinit.startPackage` / `dinit.stopPackage` 两个脚本
+#     （`dinit-start` / `dinit-stop`）和把它们放进 `home.packages`，不负责调用。
 { self, ... }:
 let
   homeModule =
@@ -679,6 +679,70 @@ let
 
         ${cfg.afterApply}
       '';
+
+      # 拉起/收掉用户态 dinit 实例的脚本。定义在 HM 里：描述目录、socket、状态
+      # 目录全是 HM 的值，所以别的系统要托管 dinit 只需 import 本模块，在登录
+      # 钩子/activation 里调 {option}`dinit.startPackage`，不用重写脚本。
+      #
+      # 注意它们不改任何服务状态：描述文件和 apply 仍然在 switch 时完成
+      # （home.activation.dinitApply），这里只保证实例在。
+      dinitStart = pkgs.writeShellApplication {
+        name = "dinit-start";
+        runtimeInputs = [
+          cfg.package
+          pkgs.coreutils
+          pkgs.util-linux
+        ];
+        text = ''
+          ${lib.optionalString (
+            cfg.socketPath != null
+          ) "export DINIT_SOCKET_PATH=${lib.escapeShellArg cfg.socketPath}"}
+
+          stateDir=${lib.escapeShellArg "${config.xdg.stateHome}/dinit"}
+          mkdir --parents "$stateDir"
+
+          if dinitctl list > /dev/null 2>&1; then
+            exit 0
+          fi
+
+          echo "dinit-start: 启动用户 dinit 实例" >&2
+
+          # stdin/stdout/stderr 必须脱离调用者：activation 的输出可能被管道读着，
+          # dinit 一旦继承这个管道就永远不关，父进程会一直等 EOF。
+          # dinit 自己的消息进 --log-file，服务输出走各自的 log-type。
+          ${lib.getExe' pkgs.util-linux "setsid"} --fork ${lib.getExe' cfg.package "dinit"} --user \
+            --services-dir ${lib.escapeShellArg "${config.xdg.configHome}/dinit.d"} \
+            ${
+              lib.optionalString (cfg.socketPath != null) "--socket-path ${lib.escapeShellArg cfg.socketPath}"
+            } \
+            --log-file "$stateDir/dinit.log" \
+            < /dev/null > /dev/null 2>&1 || true
+
+          for _ in $(seq 1 50); do
+            dinitctl list > /dev/null 2>&1 && exit 0
+            sleep 0.1
+          done
+
+          echo "dinit-start: 实例没起来，见 $stateDir/dinit.log" >&2
+        '';
+      };
+
+      dinitStop = pkgs.writeShellApplication {
+        name = "dinit-stop";
+        runtimeInputs = [
+          cfg.package
+          pkgs.coreutils
+        ];
+        text = ''
+          ${lib.optionalString (
+            cfg.socketPath != null
+          ) "export DINIT_SOCKET_PATH=${lib.escapeShellArg cfg.socketPath}"}
+          if dinitctl list > /dev/null 2>&1; then
+            echo "dinit-stop: 停止所有服务并退出 dinit" >&2
+            dinitctl shutdown || true
+          fi
+        '';
+      };
     in
     {
       options.dinit = {
@@ -695,11 +759,34 @@ let
 
         socketPath = mkOption {
           type = types.nullOr types.str;
-          default = null;
+          default = "${config.home.homeDirectory}/.dinitctl";
           description = ''
             传给 `dinitctl` 的控制 socket 路径（`DINIT_SOCKET_PATH`）。
+
+            默认固定在 home 下：`XDG_RUNTIME_DIR` 不一定有（Android 会话就没有），
+            不同会话拿到不同路径的话 dinitctl 会找不到实例。
             `null` 用 dinit 自己的默认值：设了 `XDG_RUNTIME_DIR` 时是
             `$XDG_RUNTIME_DIR/dinitctl`，否则是 `$HOME/.dinitctl`。
+          '';
+        };
+
+        startPackage = mkOption {
+          type = types.package;
+          readOnly = true;
+          default = dinitStart;
+          description = ''
+            拉起用户态 dinit 实例的脚本（`dinit-start`，幂等：已经在跑就直接退出）。
+            系统侧在登录钩子 / activation 里调它；本模块只负责把它放进
+            `home.packages`，不回调。
+          '';
+        };
+
+        stopPackage = mkOption {
+          type = types.package;
+          readOnly = true;
+          default = dinitStop;
+          description = ''
+            停掉所有服务并退出用户态 dinit 实例的脚本（`dinit-stop`）。
           '';
         };
 
@@ -776,6 +863,16 @@ let
       };
 
       config = mkIf cfg.enable {
+        # dinit 本体（shell 里的 `dinit` / `dinitctl`）+ 拉起/收掉实例的脚本。
+        # 系统侧通过 {option}`dinit.startPackage` / {option}`dinit.stopPackage`
+        # 引用脚本，所以这里只管装进 home profile（手动 `dinit-start` /
+        # `dinit-stop` 也在 PATH 里）。
+        home.packages = [
+          cfg.package
+          cfg.startPackage
+          cfg.stopPackage
+        ];
+
         assertions = [
           {
             # 代码本身没有 Linux 专属的东西，卡的是包：dinit 上游只承诺
@@ -854,8 +951,45 @@ in
     hm.imports = [ self.homeModules.dinit ];
   };
 
-  # nix-on-droid：描述照样由 HM 写，实例由 modules/options/droid-dinit.nix 拉起。
-  flake.droidModules.dinit = {
-    hm.imports = [ self.homeModules.dinit ];
-  };
+  # nix-on-droid 上的实例管理器：只负责把实例拉起来。
+  #
+  # **服务描述、实例选项、脚本都不在这里。** 描述写 `$XDG_CONFIG_HOME/dinit.d`，
+  # `enable` / `package` / `socketPath` 用 Home Manager 的默认值（见上面的
+  # homeModule），`dinit-start` / `dinit-stop` 也由它提供。这里只做两件事：
+  #   1. 把 dinit 装进 profile，并把 socket 路径导出给 shell；
+  #   2. 在 activation 末尾和每次登录时调 `dinit.startPackage`（幂等）。
+  #
+  # 顺序：`startDinit` 这个 key 排在 `homeManager` 后面，所以开跑时 Home Manager
+  # 的 activation 已经把 `~/.config/dinit.d` 换成本代的文件了（HM 自己的
+  # dinitApply 更早跑过：实例没起时它会跳过，起来后 boot 直接读的就是新描述）。
+  #
+  # 没有开关：droid 上的服务（sshd / cron / pulseaudio）都靠它托管，关掉只会得到
+  # 「描述写了但没人跑」的状态，所以一律启用。
+  flake.droidModules.dinit =
+    { config, lib, ... }:
+    let
+      # 拉起实例的脚本由上面的 homeModule 提供（dinit.startPackage），这里只取
+      # 路径：脚本本身不依赖 droid，别的系统 import 同一个 HM 模块就能复用。
+      dinitStart = config.home-manager.config.dinit.startPackage;
+
+      # socket 路径也是 HM 的默认值（`$HOME/.dinitctl`），这里只导出给 shell。
+      dinitSocketPath = config.home-manager.config.dinit.socketPath;
+    in
+    {
+      hm.imports = [ self.homeModules.dinit ];
+
+      # 让用户 shell 里的 dinitctl 直接找到实例。
+      environment.sessionVariables = lib.optionalAttrs (dinitSocketPath != null) {
+        DINIT_SOCKET_PATH = dinitSocketPath;
+      };
+
+      # key 排在 `homeManager` 之后：开跑时 ~/.config/dinit.d 已经是本代的文件。
+      build.activationAfter.startDinit = ''
+        $DRY_RUN_CMD ${dinitStart}/bin/dinit-start
+      '';
+
+      # 每次原生登录再跑一次：app 被系统杀掉重开时 dinit 可能已经没了。
+      # 幂等（在跑就直接退出），所以不会干扰已有的会话。
+      environment.loginHook = "${dinitStart}/bin/dinit-start";
+    };
 }

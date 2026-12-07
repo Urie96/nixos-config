@@ -1,6 +1,6 @@
 {
   # pulseaudio 是 nix-on-droid 上的一个常驻用户服务，由 dinit 托管
-  # （见 modules/options/droid-dinit.nix）。
+  # （见 modules/features/dinit.nix）。
   flake.droidModules.audio =
     { pkgs, ... }:
 

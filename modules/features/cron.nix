@@ -1,11 +1,11 @@
 # nix-on-droid 上的定时任务：supercronic（单个静态 Go 二进制、不需要 root、
-# 不依赖 /etc/passwd）+ dinit 托管（modules/options/droid-dinit.nix）。
+# 不依赖 /etc/passwd）+ dinit 托管（modules/features/dinit.nix）。
 #
-# 为什么不用 systemd/launchd：Android 上没有。为什么不用 sleep 循环：后面还会加
-# 别的任务，cron 表达式更省事，日志也统一在 dinit 的 logDir 里。
+# 服务描述、crontab、任务列表（`cron.jobs`）全部是 Home Manager 的（本文件的
+# `homeModules.cron`）；droid 层（`droidModules.cron`）只负责把它挂到主用户的 HM
+# 上。droid 机器/模块这样声明任务：
 #
-# 用法（机器侧）：
-#   cron.jobs.pull-deploy = {
+#   hm.cron.jobs.pull-deploy = {
 #     schedule = "17 */6 * * *";
 #     command = "${...}/bin/pull-deploy";
 #   };
@@ -13,25 +13,20 @@
 # jobs 非空才会起服务（没有「开了但没任务」的状态）。时区跟随
 # modules/common/droid.nix 的 time.timeZone。
 #
-# ── 为什么 crontab 走 /etc 而不是 store 路径 ────────────────────────────────
+# ── crontab 走跨代际稳定的 home 路径 ────────────────────────────────────────
 #
-# 以前 cron-run 里写的是 supercronic 的 crontab store path（pkgs.writeText 的
-# 产物），每代 generation 都不同，所以每次 activation 之后都得重启 cron 才能换上
-# 新配置；而重启会 TERM 掉 supercronic（连带影响正在跑的任务），于是 pull-deploy
-# 里只好塞一段「延后 5 秒、setsid 到新 session 去重启」的自我保护。
+# supercronic 读的 crontab 必须「路径本身不变、内容随代际换向」：
 #
-# 现在 crontab 放在稳定的 /etc 路径上：
+#   $XDG_CONFIG_HOME/supercronic-crontab -> /nix/store/…
 #
-#   /etc/supercronic-crontab -> /etc/static/supercronic-crontab -> /nix/store/…
-#
-# activation 只把 /etc/static 原子换向（见 nix-on-droid 的 setup-etc.sh），
-# /etc/supercronic-crontab 这个路径本身不变，于是 cron 的服务描述跨 generation
-# 完全不变（hash 不变 → dinit 不会重启它），配置更新交给 supercronic 自己 reload：
+# 服务描述（store 里的 cron-run 脚本）里只有这个路径，所以描述跨 generation
+# 完全不变（hash 不变 → dinit 不会重启它）。内容更新由 HM 的 linkGeneration
+# 原子换 symlink 完成，重读交给 supercronic 自己：
 #
 #   dinitctl signal USR2 cron
 #
-# 这条命令由 dinit.afterApply 在每次应用后发出（droid-dinit 的 dinit-start 末尾），
-# 所以不需要自己算「crontab 有没有变」。
+# 这条命令由 `dinit.afterApply` 在每次应用后发出（描述没变，HM 的 dinit 后端不会
+# 主动碰这个服务）。
 #
 # supercronic 收到 SIGUSR2 只停止「调度」，然后等正在跑的任务结束后才重读 crontab；
 # 它不会给任务发信号（和 SIGTERM 的 shutdown 不同）。所以从 pull-deploy 任务内部
@@ -40,11 +35,11 @@
 # 几个不能踩的坑：
 #   - 不能用 HUP：supercronic 只 Notify 了 INT/TERM/QUIT/USR2，SIGHUP 走默认
 #     动作＝直接终止进程。
-#   - `-inotify` 在这里没用：它 watch 的是解析后的 store inode，而 nix-on-droid 只
-#     换 /etc/static 的指向，那个 inode 不变，收不到任何事件（实测）。
-{ ... }:
-{
-  flake.droidModules.cron =
+#   - `-inotify` 在这里没用：HM 只换 symlink，解析后的 store inode 不变，收不到
+#     任何事件（实测）。
+{ self, ... }:
+let
+  homeModule =
     {
       config,
       lib,
@@ -56,8 +51,6 @@
 
       commandOf = c: if lib.isString c then c else lib.getExe c;
 
-      crontabName = "supercronic-crontab";
-
       crontabRaw = pkgs.writeText "nix-on-droid-crontab.in" (
         lib.concatStringsSep "" (
           lib.mapAttrsToList (name: job: ''
@@ -67,6 +60,8 @@
         )
       );
 
+      # HM 的 home-files 路径：跨 generation 不变，内容随代际换向。
+      crontabPath = "${config.xdg.configHome}/supercronic-crontab";
     in
     {
       options.cron.jobs = lib.mkOption {
@@ -91,38 +86,46 @@
       };
 
       config = lib.mkIf (cfg.jobs != { }) {
-        # /etc/<name> 是稳定路径，内容随 generation 原子换向。
         # 构建期用 `supercronic -test` 校验：某个 schedule 写错时 build 就失败，
-        # 而不是等到 reload 时 supercronic Fatal 退出、被 runsv 反复重启（服务整个
+        # 而不是等到 reload 时 supercronic Fatal 退出、被 dinit 反复重启（服务整个
         # 挂掉，且下一次 reload 也不会成功）。
-        environment.etc.${crontabName}.source = pkgs.runCommand "nix-on-droid-crontab" { } ''
+        xdg.configFile."supercronic-crontab".source = pkgs.runCommand "nix-on-droid-crontab" { } ''
           ${lib.getExe pkgs.supercronic} -test ${crontabRaw}
           cp ${crontabRaw} $out
         '';
 
-        hm.dinit = {
+        dinit = {
           services.cron = {
             command = pkgs.writeScriptBin "cron-run" ''
               #!${pkgs.runtimeShell}
-              exec ${lib.getExe pkgs.supercronic} -passthrough-logs /etc/${crontabName}
+              exec ${lib.getExe pkgs.supercronic} -passthrough-logs ${crontabPath}
             '';
             # 崩溃后一直拉回来（dinit 默认 10 秒内 3 次就放弃）。
             restart-limit-count = 0;
             restart-delay = 1;
             # 任务输出要留在盘上（部署失败时唯一的现场），所以落文件。dinit 不轮转，
-            # 日志在 dinit.logDir/cron.log，需要时自己清。
+            # 日志和 dinit.log 同目录（$XDG_STATE_HOME/dinit/cron.log），需要时自己清。
             log-type = "file";
-            logfile = "${config.dinit.logDir}/cron.log";
+            logfile = "${config.xdg.stateHome}/dinit/cron.log";
           };
 
-          # crontab 是先换 /etc/static（activation 阶段的 setUpEtc）再由 dinit-start
-          # （activationAfter）统一应用描述；描述没变，所以要在应用之后显式让
-          # supercronic 重读 crontab。放在 dinit.afterApply 里：此时实例一定在跑。
+          # crontab 的 symlink 由 HM 的 linkGeneration 换好；服务描述没变，所以要
+          # 在应用之后显式让 supercronic 重读 crontab。放在 dinit.afterApply 里：
+          # 此时实例一定在跑（HM 的 dinit 后端已经导出 socket 路径）。
           afterApply = ''
             ${lib.getExe' config.dinit.package "dinitctl"} signal USR2 cron > /dev/null 2>&1 || true
           '';
         };
-
       };
     };
+in
+{
+  # Home Manager 入口：任务选项 + crontab + dinit 服务描述。
+  flake.homeModules.cron = homeModule;
+
+  # droid 侧入口：只把 home 模块挂到主用户的 HM 上（`hm` 别名见
+  # modules/home/home.nix），任务由消费方写 `hm.cron.jobs.*`。
+  flake.droidModules.cron = {
+    hm.imports = [ self.homeModules.cron ];
+  };
 }
