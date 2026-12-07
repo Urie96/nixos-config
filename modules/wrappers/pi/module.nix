@@ -49,9 +49,26 @@
           default = null;
         };
 
+        appendSystemFile = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default = null;
+          description = ''
+            File installed as $PI_CODING_AGENT_DIR/APPEND_SYSTEM.md
+          '';
+        };
+
         skills = lib.mkOption {
           type = lib.types.attrsOf wlib.types.stringable;
           default = { };
+        };
+
+        prompts = lib.mkOption {
+          type = lib.types.attrsOf wlib.types.stringable;
+          default = { };
+          description = ''
+            Prompt templates installed to $PI_CODING_AGENT_DIR/prompts,
+            where each attribute name is the file name of the template
+          '';
         };
       };
 
@@ -80,10 +97,20 @@
               relPath = "${config.binName}-config/skills/${n}";
               builder = "cp -R ${v} \"$2\"";
             }) config.skills)
+            // (builtins.mapAttrs (n: v: {
+              relPath = "${config.binName}-config/prompts/${n}";
+              builder = "cp ${v} \"$2\"";
+            }) config.prompts)
             // (lib.optionalAttrs (config.themeFile != null) {
               theme = {
                 relPath = "${config.binName}-config/themes/${themeName}.json";
                 builder = "cp ${config.themeFile} \"$2\"";
+              };
+            })
+            // (lib.optionalAttrs (config.appendSystemFile != null) {
+              appendSystem = {
+                relPath = "${config.binName}-config/APPEND_SYSTEM.md";
+                builder = "cp ${config.appendSystemFile} \"$2\"";
               };
             });
 
@@ -103,7 +130,13 @@
               ln -sfn ${config.generatedConfig.placeholder}/themes "$PI_CODING_AGENT_DIR/themes"
               ln -sfn ${config.generatedConfig.placeholder}/skills "$PI_CODING_AGENT_DIR/skills"
             ''
-          ];
+          ]
+          ++ lib.optional (config.prompts != { }) ''
+            ln -sfn ${config.generatedConfig.placeholder}/prompts "$PI_CODING_AGENT_DIR/prompts"
+          ''
+          ++ lib.optional (config.appendSystemFile != null) ''
+            ln -sfn ${config.generatedConfig.placeholder}/APPEND_SYSTEM.md "$PI_CODING_AGENT_DIR/APPEND_SYSTEM.md"
+          '';
         };
     };
 }
