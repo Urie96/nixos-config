@@ -1,5 +1,8 @@
-{
-  flake.droidModules.common =
+{ self, ... }:
+let
+  # nix-on-droid 系统层：服务端选项 + /etc 落点 + 主机密钥。sshd 本身不是
+  # systemd 服务（Android 上没有），服务描述在下面的 homeModule 里。
+  optionModule =
     {
       config,
       lib,
@@ -20,7 +23,7 @@
     in
     {
       options.services.openssh = {
-        enable = mkEnableOption "the OpenSSH daemon (sshd) as a runit service";
+        enable = mkEnableOption "the OpenSSH daemon (sshd) as a dinit service";
 
         ports = mkOption {
           type = types.listOf types.int;
@@ -62,9 +65,8 @@
         environment.etc."ssh/authorized_keys.d/${config.user.userName}".text =
           concatStringsSep "\n" cfg.authorizedKeys;
 
-        # Host key: generate once at switch time if missing (activationBefore
-        # guarantees this runs before runsvdir is started). The runit run
-        # script below no longer checks or regenerates it.
+        # 主机密钥：switch 时缺就生成一次（activationBefore 保证早于 dinit 起来，
+        # 所以 run 脚本里不用再检查/生成）。
         build.activationBefore.sshdHostKeys = ''
           if [ ! -f /etc/ssh/ssh_host_ed25519_key ]; then
             $DRY_RUN_CMD mkdir --parents /etc/ssh
@@ -72,71 +74,80 @@
           fi
         '';
 
-        # Fail loudly if runit isn't actually enabled (or the runit module
-        # isn't imported at all), instead of silently defining a service that
-        # nothing will ever supervise.
-        assertions = [
-          {
-            assertion = config.runit.enable or false;
-            message = ''
-              `services.openssh` requires the runit module to be enabled.
-              Set `runit.enable = true;` (and import the runit module).
-            '';
-          }
-        ];
-
-        # sshd in the foreground with -D -e so that runsv can track and
-        # restart it; stdout/stderr feed the svlogd log service (the runit
-        # module links the default ./log/run), which rotates into
-        # ${svdir}/sshd/log/current.
-        runit.services.sshd = {
-          enable = true;
-          execute.run = pkgs.writeScriptBin "service-sshd-run" ''
-            #!${pkgs.runtimeShell}
-
-            # Kill any existing sshd master daemon before starting a new one,
-            # so the listening ports are free. This catches masters orphaned by
-            # a previous runsvdir teardown; in a normal runsv restart the old
-            # master is already gone. The pattern matches only the master
-            # ("sshd -D -e -f ..."), NOT session processes ("sshd: user@pts/N"),
-            # so established connections stay alive.
-            master_pattern="sshd -D -e -f /etc/ssh/sshd_config"
-
-            for pid in $(${pkgs.procps}/bin/pgrep -f "$master_pattern" 2>/dev/null || true); do
-              kill "$pid" 2>/dev/null || true
-            done
-
-            # Wait (bounded) for the old master to release its sockets; force
-            # kill if it ignores TERM.
-            waited=0
-            while ${pkgs.procps}/bin/pgrep -f "$master_pattern" > /dev/null 2>&1; do
-              if [ "$waited" -ge 20 ]; then
-                for pid in $(${pkgs.procps}/bin/pgrep -f "$master_pattern" 2>/dev/null || true); do
-                  kill -KILL "$pid" 2>/dev/null || true
-                done
-                break
-              fi
-              ${pkgs.coreutils}/bin/sleep 1
-              waited=$((waited + 1))
-            done
-
-            exec ${pkgs.openssh}/bin/sshd -D -e -f /etc/ssh/sshd_config
-          '';
-          svlogd = {
-            enable = true;
-            config = ''
-              # Rotate at 1MB, keep 10 old logs, max age 12h
-              s1000000
-              n10
-              N10
-              t43200
-            '';
-          };
-        };
-
         environment.packages = [
           pkgs.openssh
+          pkgs.procps
         ];
       };
     };
+
+  # Home Manager 侧：dinit 托管的 sshd 服务（实例由
+  # modules/features/dinit.nix 的 droidModule 拉起）。enable 从系统层的
+  # `services.openssh` 读（osConfig 在 nix-on-droid 上由
+  # modules/home/home.nix 注入）。
+  homeModule =
+    {
+      lib,
+      osConfig,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = osConfig.services.openssh;
+
+      # droid 的服务日志：吵但不常看的用 buffer（`dinitctl catlog sshd` 看），
+      # 落到 $XDG_STATE_HOME/dinit 的文件对手机存储不友好（dinit 不轮转）。
+      # 见 modules/features/dinit.nix 顶部。
+      sshdRun = pkgs.writeScriptBin "service-sshd-run" ''
+        #!${pkgs.runtimeShell}
+
+        # 先收掉可能以旧 master 形式活着的 sshd（上一代 dinit 被
+        # kill -9 时 sshd 会被 reparent 到 init 而继续跑，端口就占住了）。
+        # 只匹配 master（"sshd -D -e -f ..."），不碰会话进程
+        # （"sshd: user@pts/N"），所以已建立的连接不受影响。
+        master_pattern="sshd -D -e -f /etc/ssh/sshd_config"
+
+        for pid in $(${pkgs.procps}/bin/pgrep -f "$master_pattern" 2>/dev/null || true); do
+          kill "$pid" 2>/dev/null || true
+        done
+
+        # 等（有上限）旧 master 释放端口，赖着不走就 KILL。
+        waited=0
+        while ${pkgs.procps}/bin/pgrep -f "$master_pattern" > /dev/null 2>&1; do
+          if [ "$waited" -ge 20 ]; then
+            for pid in $(${pkgs.procps}/bin/pgrep -f "$master_pattern" 2>/dev/null || true); do
+              kill -KILL "$pid" 2>/dev/null || true
+            done
+            break
+          fi
+          ${pkgs.coreutils}/bin/sleep 1
+          waited=$((waited + 1))
+        done
+
+        exec ${pkgs.openssh}/bin/sshd -D -e -f /etc/ssh/sshd_config
+      '';
+    in
+    {
+      config = lib.mkIf cfg.enable {
+        dinit.services.sshd = {
+          command = sshdRun;
+          # sshd 崩溃了要一直拉回来，不要 dinit 默认的「10 秒内 3 次就放弃」。
+          restart-limit-count = 0;
+          restart-delay = 1;
+          log-type = "buffer";
+          log-buffer-size = 262144;
+        };
+      };
+    };
+in
+{
+  # Home Manager 入口：服务描述由 HM 的 dinit 后端写进 ~/.config/dinit.d。
+  flake.homeModules.sshd = homeModule;
+
+  # droid 侧入口：系统层选项 + 把 home 模块挂到主用户的 HM 上
+  # （`hm` 别名见 modules/home/home.nix）。
+  flake.droidModules.sshd = {
+    imports = [ optionModule ];
+    hm.imports = [ self.homeModules.sshd ];
+  };
 }

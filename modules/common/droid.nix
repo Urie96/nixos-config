@@ -15,8 +15,6 @@
         HF_ENDPOINT = "https://hf-mirror.com";
       };
 
-      # runit service management (experimental, from nix-on-droid PR #540)
-      runit.enable = true;
       # chroot container mode (upstream PR #538 naming); falls back to proot
       build.container.mode = "chroot";
       services.openssh.enable = true;

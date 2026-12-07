@@ -1,7 +1,11 @@
 { inputs, ... }:
 {
   flake.wrappers.pi-base =
-    { pkgs, ... }:
+    {
+      lib,
+      pkgs,
+      ...
+    }:
     let
       piPackage = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi.override {
         useBun = false;
@@ -21,6 +25,10 @@
         "tui.altScreen.bottom" = [ "alt+ctrl+k" ];
       };
       themeFile = ./themes/catppuccin-mocha.json;
+      appendSystemFile = ./APPEND_SYSTEM.md;
+      prompts = builtins.mapAttrs (n: _: ./prompts + "/${n}") (
+        lib.filterAttrs (_: type: type == "regular") (builtins.readDir ./prompts)
+      );
 
       settings = {
         packages = [

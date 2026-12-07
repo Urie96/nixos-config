@@ -41,6 +41,7 @@ abbr --add -- tldr 'tldr -o'
 abbr --add -- vi nvim
 abbr --add -- which 'type -a'
 abbr --add -- gh-merge 'gh pr create --fill && gh pr merge --auto --merge'
+abbr --add -- nvim-dev 'nvim --cmd "set rtp^=$PWD"'
 
 # Aliases
 alias gitignore 'curl -sL https://www.gitignore.io/api/$argv'

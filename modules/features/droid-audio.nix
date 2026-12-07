@@ -1,31 +1,44 @@
 {
+  # pulseaudio 是 nix-on-droid 上的一个常驻用户服务，由 dinit 托管
+  # （见 modules/features/dinit.nix）。
   flake.droidModules.audio =
     { pkgs, ... }:
 
-    {
-      runit.services.pulseaudio = {
-        enable = true;
-        execute.run = pkgs.writeScriptBin "pulseaudio-run" ''
-          #!${pkgs.runtimeShell}
+    let
+      # socket 目录和 server 串三处共用（启动脚本、客户端配置、sessionVariables），
+      # 只在这里改。
+      runtimeDir = "/tmp/pulse-run";
+      pulseServer = "unix:${runtimeDir}/native";
 
-          # Ensure a fresh start every time: if a pid file exists, kill the
-          # recorded process (failures ignored) and remove the file. Otherwise
-          # a stale pid file (previous instance killed without cleanup) makes
-          # pulseaudio refuse to start.
+      pulseaudioRun = pkgs.writeScriptBin "pulseaudio-run" ''
+        #!${pkgs.runtimeShell}
 
-          runtime_dir="''${PULSE_RUNTIME_PATH:-/tmp/pulse-run}"
-          pid_file="$runtime_dir/pid"
+        # 每次都要干净地起：pid 文件还在就先杀掉记着的进程（失败忽略）再删文件，
+        # 否则 stale pid 文件会让 pulseaudio 拒绝启动。
 
-          if [ -f "$pid_file" ]; then
-            old_pid="$(${pkgs.coreutils}/bin/tr -d '[:space:]' < "$pid_file" 2>/dev/null || true)"
-            if [ -n "$old_pid" ]; then
-              kill "$old_pid" 2>/dev/null || true
-            fi
-            rm -f "$pid_file"
+        runtime_dir="''${PULSE_RUNTIME_PATH:-${runtimeDir}}"
+        pid_file="$runtime_dir/pid"
+
+        if [ -f "$pid_file" ]; then
+          old_pid="$(${pkgs.coreutils}/bin/tr -d '[:space:]' < "$pid_file" 2>/dev/null || true)"
+          if [ -n "$old_pid" ]; then
+            kill "$old_pid" 2>/dev/null || true
           fi
+          rm -f "$pid_file"
+        fi
 
-          exec /data/data/com.termux.nix/files/home/.local/state/nix/profile/bin/pulseaudio --daemonize=no
-        '';
+        exec /data/data/com.termux.nix/files/home/.local/state/nix/profile/bin/pulseaudio --daemonize=no
+      '';
+    in
+    {
+      hm.dinit.services.pulseaudio = {
+        command = pulseaudioRun;
+        # 崩溃后一直拉回来（dinit 默认 10 秒内 3 次就放弃）。
+        restart-limit-count = 0;
+        restart-delay = 1;
+        # 日志进内存环形缓冲，`dinitctl catlog pulseaudio` 看；不落盘，dinit 不轮转。
+        log-type = "buffer";
+        log-buffer-size = 65536;
       };
 
       build.activationAfter.installPulseaudio =
@@ -46,8 +59,22 @@
         '';
 
       environment.sessionVariables = {
-        PULSE_SERVER = "unix:/tmp/pulse-run/native";
+        PULSE_SERVER = pulseServer;
       };
+
+      # `environment.sessionVariables` 只写进 /etc/profile.d/，只有 **login shell**
+      # 会 source：`ssh host mpv ...`、脚本、wrapper 里拉起的进程都拿不到
+      # PULSE_SERVER，只能落回 libpulse 的 autospawn —— 结果是
+      # `[ao/pulse] Init failed: Connection refused`，或者连上 autospawn 出来的
+      # auto_null sink（“播了但没声”）。
+      #
+      # client.conf 是 libpulse 自己读的（$XDG_CONFIG_HOME/pulse/client.conf，
+      # 两种 libpulse 构建都认），不依赖 shell 类型；`autospawn = no` 顺手挡掉那些
+      # 会悄悄吞掉声音的野 daemon。注意 pulseaudio 服务端也读它，但用不上这些项。
+      hm.xdg.configFile."pulse/client.conf".text = ''
+        default-server = ${pulseServer}
+        autospawn = no
+      '';
 
       environment.etc."mpv/mpv.conf".text = ''
         ao=pulse

@@ -10,6 +10,7 @@ let
       nix.channel.enable = false;
       nix.package = pkgs.nixVersions.latest;
       nix.nixPath = [ "nixpkgs=${self.inputs.nixpkgs}" ];
+      nix.settings.nix-path = "nixpkgs=${self.inputs.nixpkgs}";
 
       nix.settings.substituters = [
         "https://cache.lubui.com:8443"

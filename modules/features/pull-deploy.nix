@@ -327,9 +327,9 @@ in
 
   # ── nix-on-droid ─────────────────────────────────────────────────────
   #
-  # 任务本身交给 modules/options/cron.nix（supercronic + runit），这里只声明一个
-  # cron job。注意会话必须在（app 开着 + termux-wake-lock），新的 activation 也要
-  # 下一个 session 才完全生效。
+  # 任务本身交给 modules/features/cron.nix（supercronic + dinit，服务描述在 HM），
+  # 这里只声明一个 cron job。注意会话必须在（app 开着 + termux-wake-lock），新的
+  # activation 也要下一个 session 才完全生效。
   flake.droidModules.pull-deploy =
     {
       config,
@@ -353,27 +353,28 @@ in
           nix build --no-link "$want"
           # activate 自己会 nix-env --profile /nix/var/nix/profiles/nix-on-droid --set。
           "$want/activate"
-          # 这里不需要（也不该）重启 cron：crontab 走稳定的 /etc 路径，activation 的
-          # cronReload 步骤会 `sv 2 cron` 让 supercronic 重读；USR2 只停调度、等本任务
-          # 结束后才重读，不会杀掉正在跑这次激活的 pull-deploy。详见
-          # modules/options/cron.nix 顶部注释。
+          # 这里不需要（也不该）重启 cron：crontab 走稳定的 home 路径，HM 的 dinit
+          # 后端应用完改动后会 `dinitctl signal USR2 cron` 让 supercronic 重读；USR2
+          # 只停调度、等本任务结束后才重读，不会杀掉正在跑这次激活的
+          # pull-deploy。详见 modules/features/cron.nix 顶部注释。
         '';
       };
     in
     {
-      # 不再显式 import cron 的模块：它已经并进 droidModules.common（
-      # modules/options/cron.nix），而 common 由 droidModules.base/full 带入；
-      # 重复 import 会报「option 已经声明过」。
+      # 不再显式 import cron 的模块：它和 droidModules.full 一起导入（
+      # modules/features/cron.nix），重复 import 会报「option 已经声明过」。
       imports = [ commonOptions ];
 
       options.pullDeploy.schedule = lib.mkOption {
         type = lib.types.str;
         default = "17 */6 * * *";
-        description = "cron 表达式（见 modules/features/cron.nix）。";
+        description = "cron 表达式（Home Manager 的 cron.jobs，见 modules/features/cron.nix）。";
       };
 
       config = lib.mkIf cfg.enable {
-        cron.jobs.pull-deploy = {
+        # 任务列表是 Home Manager 的选项（modules/features/cron.nix），通过 `hm`
+        # 别名（modules/home/home.nix）写进主用户的 HM。
+        hm.cron.jobs.pull-deploy = {
           schedule = cfg.schedule;
           command = "${pullDeploy}/bin/pull-deploy";
         };
