@@ -5,9 +5,11 @@ let
       pkgs,
       ...
     }:
-    # 被包裹的包（lazygit/neovim/yazi/tmux/pi/fish 等）不在这里列：
+    # 被包裹的包（lazygit/neovim/yazi/tmux/pi 等）不在这里列：
     # 它们由各自 wrapper 导出的 `<class>Modules.<name>` 安装，
     # 在 modules/base.nix、modules/full.nix 里按名字引用。
+    # fish 不在 wrappers 里（它走 Home Manager 的 programs.fish，见
+    # modules/features/fish），包由 HM 自己装。
     (with inputs'.nur-packages.packages; [
       copy
       pick-window

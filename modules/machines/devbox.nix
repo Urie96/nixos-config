@@ -87,12 +87,10 @@
                 # clan vars fix 加进 recipient 时，sops-nix 会在 eval 阶段直接报错。
                 sops.secrets = self.lib.clanVars.sopsSecretsFor "devbox" config.clan.core.vars.generators;
 
-                # fish 交互式 shell 同样走这个代理。写在这里而不是 modules/wrappers/fish：
-                # `flake.wrappers.fish` 是所有机器共用的包，而 system config 里的
-                # `wrappers.fish` 是一个完整的 wrapper 子模块，features/fish.nix 又把
-                # 登录 shell 设成 config.wrappers.fish.wrapper，所以在机器模块里追加配置
+                # fish 交互式 shell 同样走这个代理。写在这里而不是 modules/features/fish：
+                # `flake.homeModules.fish` 是所有机器共用的配置，所以在机器模块里追加
                 # 只影响这台机器。
-                wrappers.fish.interactiveShellInit = ''
+                hm.programs.fish.interactiveShellInit = ''
                   set -gx http_proxy ${proxy}
                   set -gx https_proxy ${proxy}
                   set -gx no_proxy ${no_proxy}

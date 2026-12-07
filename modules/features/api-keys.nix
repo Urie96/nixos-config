@@ -106,7 +106,8 @@ let
       };
 
       # mkBefore：这段只有 set -gx，没有任何前置依赖，放最前面最早可用。
-      wrappers.fish.shellInit = lib.mkIf (r.ours != { }) (
+      # fish 由 modules/features/fish 用 Home Manager 的 programs.fish 配置。
+      hm.programs.fish.shellInit = lib.mkIf (r.ours != { }) (
         lib.mkBefore (fishHook config.sops.templates.${templateName}.path)
       );
     };

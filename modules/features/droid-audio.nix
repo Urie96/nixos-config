@@ -5,13 +5,18 @@
     { pkgs, ... }:
 
     let
+      # socket 目录和 server 串三处共用（启动脚本、客户端配置、sessionVariables），
+      # 只在这里改。
+      runtimeDir = "/tmp/pulse-run";
+      pulseServer = "unix:${runtimeDir}/native";
+
       pulseaudioRun = pkgs.writeScriptBin "pulseaudio-run" ''
         #!${pkgs.runtimeShell}
 
         # 每次都要干净地起：pid 文件还在就先杀掉记着的进程（失败忽略）再删文件，
         # 否则 stale pid 文件会让 pulseaudio 拒绝启动。
 
-        runtime_dir="''${PULSE_RUNTIME_PATH:-/tmp/pulse-run}"
+        runtime_dir="''${PULSE_RUNTIME_PATH:-${runtimeDir}}"
         pid_file="$runtime_dir/pid"
 
         if [ -f "$pid_file" ]; then
@@ -54,8 +59,22 @@
         '';
 
       environment.sessionVariables = {
-        PULSE_SERVER = "unix:/tmp/pulse-run/native";
+        PULSE_SERVER = pulseServer;
       };
+
+      # `environment.sessionVariables` 只写进 /etc/profile.d/，只有 **login shell**
+      # 会 source：`ssh host mpv ...`、脚本、wrapper 里拉起的进程都拿不到
+      # PULSE_SERVER，只能落回 libpulse 的 autospawn —— 结果是
+      # `[ao/pulse] Init failed: Connection refused`，或者连上 autospawn 出来的
+      # auto_null sink（“播了但没声”）。
+      #
+      # client.conf 是 libpulse 自己读的（$XDG_CONFIG_HOME/pulse/client.conf，
+      # 两种 libpulse 构建都认），不依赖 shell 类型；`autospawn = no` 顺手挡掉那些
+      # 会悄悄吞掉声音的野 daemon。注意 pulseaudio 服务端也读它，但用不上这些项。
+      hm.xdg.configFile."pulse/client.conf".text = ''
+        default-server = ${pulseServer}
+        autospawn = no
+      '';
 
       environment.etc."mpv/mpv.conf".text = ''
         ao=pulse
