@@ -101,6 +101,13 @@
                   title = "Navidrome";
                   url = "https://music.lubui.com:8443";
                 })
+                (ifEnabled (config.systemd.services ? music-tag-web) {
+                  description = "音乐标签刮削与编辑";
+                  # 前端没有 favicon（只有 index.html），拿 CDN 上的固定图标。
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/musicbrainz.png";
+                  title = "Music Tag Web";
+                  url = "https://tag.lubui.com:8443";
+                })
                 (ifEnabled config.services.music-assistant.enable {
                   title = "Music Assistant";
                   description = "音乐串流助手";
