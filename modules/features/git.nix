@@ -31,14 +31,11 @@ let
           ".gdb_history"
           ".direnv.*"
           ".direnv"
-          "tags"
           ".mypy_cache/"
           ".pytest_cache/"
           ".ruff_cache/"
           ".cache/clangd"
           ".terraform/"
-
-          # Devenv
           ".devenv*"
           "devenv.local.nix"
         ];

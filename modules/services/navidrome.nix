@@ -8,6 +8,7 @@
         UnixSocketPerm = "666";
         SessionTimeout = "240h";
         DefaultLanguage = "zh-Hans";
+        DefaultTheme = "Catppuccin Mocha";
         EnableSharing = true;
       };
     };
