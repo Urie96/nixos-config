@@ -12,6 +12,7 @@
       freshrss
       btrbk
       navidrome
+      music-tag-web
       gitea
       podman
       openlist
