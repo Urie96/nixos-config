@@ -10,6 +10,12 @@
     {
       imports = [
         self.inputs.nixbot.nixosModules.nixbot
+        # GitHub 不会自动重投失败的 webhook delivery（只保留 3 天，且要手动点）。
+        # nixbot 自己在运行期不补投（只有启动时跑一次 reconcile，还只覆盖默认分支
+        # head + open PR head），upstream 的 webhooks.py 也明说 500 之后就指望
+        # 「the GitHub App redelivers」。这个模块就是那层兜底，凭据复用下面的
+        # services.nixbot.github（同一个 App）。
+        self.nixosModules.nixbot-webhook-redeliver
       ];
 
       # GitHub App 凭据由 clan vars 声明，再经 sops 部署到机器：
@@ -195,9 +201,30 @@
       # 防止自己中断自己
       systemd.services.nixbot.restartIfChanged = false;
 
+      # nixbot 是全量记带耗时的 access log（不走全局那份“只记可疑”的
+      # suspect.log）：webhook 丢了就是丢了，GitHub 不重投，所以这里每一行都
+      # 留痕。格式 `timing` 定义在 modules/services/nginx.nix 的
+      # commonHttpConfig（本机要么同时启用 nginx 模块，要么这个 vhost 也不存在）。
+      #
+      # 2026-12-07T17:27:34Z 那次丢的就是 main push 的 webhook（delivery
+      # 770dd0ac…）：nginx 只有一行 `POST /webhooks/github 499 0`，nixbot 侧
+      # 连 access log 都没有。有这个文件就能直接区分：
+      #   rt  ≈ 10s + upstream 字段为 `-`   → 没转发给上游（nginx 侧卡住）
+      #   uct -                             → 连不上 127.0.0.1:8010
+      #   uht -（uct 有值）                 → 上游连上了但没回响应头
+      #   urt 很小但 rt 很大                 → 时间花在读取客户端/发送响应上
       services.nginx.virtualHosts."nixbot.lubui.com" = {
         addSSL = true;
         useACMEHost = "lubui.com";
+
+        # 保留默认格式的全局 access.log（行为不变），另外多写一份带计时的。
+        # server 级 access_log 会覆盖从 http 继承来的那几条（包括全局的
+        # suspect.log），所以这里把需要的那两条显式写全。
+        # 轮转由 nginx 模块的 logrotate 规则（`/var/log/nginx/*.log`）覆盖。
+        extraConfig = ''
+          access_log /var/log/nginx/access.log;
+          access_log /var/log/nginx/nixbot.access.log timing;
+        '';
 
         locations."/" = {
           proxyPass = "http://127.0.0.1:${toString config.services.nixbot.port}";
