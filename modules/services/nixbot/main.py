@@ -50,6 +50,18 @@ nixbot 侧有两层保护，所以「重投一条它其实已经处理过的事�
   · `orchestrator` 的 stale 判断（`is_ancestor`）保证旧 commit 的重投不会压掉
     in-flight build。
 
+**但「不会重复构建」不等于「没有副作用」**：重投的事件如果带 `herculesCI`，
+nixbot 会把 effects 归属到这个 commit 上重跑（`builds.effects_commit_sha`），
+而 deploy 类 effect 会把目标机器切成那个 commit 的配置。2026-12-08 就踩过：
+
+  11:53  用 daily 分支部署了本 watchdog（daily 上才有），timer 立刻跑第一轮；
+  11:53  重投了 12-07 那次 main push（2ff151c）的 500；
+  11:54  nixbot 重跑 2ff151c 的 effects，deploy-home-server 把本机切回 **main**
+         的配置 —— daily 上的 watchdog 连同这次改动被自己抹掉了。
+
+结论：**watchdog 必须存在于默认分支**，否则它修好一次，就会用默认分支的配置
+把任何只活在特性分支上的东西覆盖掉。想验证会触发部署的改动，先并进 main。
+
 ## 注意
 
 这个脚本不能修「nixbot 太慢导致 GitHub 10 秒超时」本身——它只是失败之后的
@@ -73,12 +85,20 @@ from pathlib import Path
 
 LOGGER = logging.getLogger("nixbot-webhook-redeliver")
 
-API_VERSION = "2022-11-28"
+# 文档里所有 /app/hook/* 端点都建议显式带上这个版本头。
+API_VERSION = "2026-03-10"
 
-# HTTP 状态码分界：< 400 算成功；>= 500 算瞬时失败（值得重投）；
-# 中间的 4xx 是「内容/凭据不对」，重投没有意义。
-SUCCESS_LIMIT = 400
-TRANSIENT_LIMIT = 500
+# 状态码分带（和 GitHub 文档里 `?status=` 过滤的定义一致：200-399 成功，
+# 400-599 失败）：
+#   · 200-399：成功；
+#   · 400-499：内容/凭据不对，重投没有意义；
+#   · 500-599：瞬时失败，值得重投；
+#   · 其它（0 / 缺失 / <200）：「没拿到响应」——GitHub 连不上、超时、或者对端
+#     在 10 秒内断开，都落在这一档。注意 **不能** 把它当成 <400 的成功，
+#     否则超时（status_code 可能是 0）会被误判为「已经成功过」而永不重投。
+SUCCESS_MIN = 200
+SUCCESS_MAX = 399
+TRANSIENT_MIN = 500
 
 # 3 天是 GitHub 的投递记录保留期；state 里比这更老的条目直接丢掉。
 STATE_TTL = timedelta(days=3)
@@ -222,8 +242,13 @@ def _status_code(delivery: dict) -> int | None:
 
 
 def is_success(delivery: dict) -> bool:
+    """文档里 status_code 是 required int，但「没响应」时实测可能是 0 或缺失，
+    所以除了码段还认 status 文案（GitHub 自己的示例脚本和 ubicloud 都是按
+    status == "OK" 判成功的）。"""
     code = _status_code(delivery)
-    return code is not None and code < SUCCESS_LIMIT
+    if code is not None and SUCCESS_MIN <= code <= SUCCESS_MAX:
+        return True
+    return (delivery.get("status") or "").strip().upper() == "OK"
 
 
 def group_by_guid(deliveries) -> dict[str, list[dict]]:
@@ -240,9 +265,9 @@ def classify(group: list[dict]) -> tuple[bool, str]:
         return False, "already-succeeded"
     latest = max(group, key=lambda delivery: delivery.get("id") or 0)
     code = _status_code(latest)
-    if code is None:
+    if code is None or code == 0 or code < SUCCESS_MIN:
         return True, "no-response"
-    if code >= TRANSIENT_LIMIT:
+    if code >= TRANSIENT_MIN:
         return True, f"http-{code}"
     return False, f"non-transient-http-{code}"
 
