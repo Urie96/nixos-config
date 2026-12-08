@@ -23,6 +23,7 @@ in
         packages = with nur.piExtensions; [
           "${pi-web-access}"
         ];
+        fullscreenExitOutput = "resume-hint";
       };
 
       skills = with nur.skills; {
