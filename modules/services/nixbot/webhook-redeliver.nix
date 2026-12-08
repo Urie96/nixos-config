@@ -72,7 +72,17 @@ in
         maxAttempts = lib.mkOption {
           type = lib.types.ints.positive;
           default = 3;
-          description = "同一个 delivery（按 guid 聚合）最多重投几次。";
+          description = "同一个 delivery（按 guid 聚合）每轮最多重投几次（nixbot 又收下别的 delivery 后本轮计数清零）。";
+        };
+
+        maxTotalAttempts = lib.mkOption {
+          type = lib.types.ints.positive;
+          default = 12;
+          description = ''
+            同一个 delivery 累计重投上限，不会被「服务恢复」清零。用来兜住那种每次都
+            5xx 的 delivery（payload 本身有问题）：没有这道闸，maxAttempts 的清零机制
+            会让它「放弃 → 恢复 → 再投」无限循环。
+          '';
         };
 
         cooldownMinutes = lib.mkOption {
@@ -108,6 +118,7 @@ in
               --state-file "$STATE_DIRECTORY/state.json" \
               --lookback-hours ${toString cfg.lookbackHours} \
               --max-attempts ${toString cfg.maxAttempts} \
+              --max-total-attempts ${toString cfg.maxTotalAttempts} \
               --cooldown-minutes ${toString cfg.cooldownMinutes}
           '';
           serviceConfig = {

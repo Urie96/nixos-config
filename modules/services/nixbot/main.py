@@ -32,13 +32,24 @@ nixbot 自己只兜住了一部分：`discovery.reconcile_once()` 在 `discovery
   4. 只挑「组内没有任何一次 2xx」且「最新 attempt 是瞬时失败」的重投：
      无响应（无 status_code）、5xx，或 GitHub 侧的 502/504。
      4xx 一律不重投：签名不对、URL 不对、secret 不一致，重投一万次也不会变好；
-  5. `POST /app/hook/deliveries/{id}/attempts`，同一 guid 最多 max-attempts 次
+  5. `POST /app/hook/deliveries/{id}/attempts`，同一 guid 每轮最多 max-attempts 次
      （默认 3），两次之间至少隔 cooldown（默认 20 分钟，比 timer 间隔长，
      避免 nixbot 还没缓过来就连着烧掉所有重投次数）。
 
-次数上限有个例外：如果在这条 guid 失败之后 nixbot 又成功接收过别的 delivery，
-说明它已经活了，这条的计数会被清零重来。否则 nixbot 宕机一小时就足以让所有
-事件在「服务还没起来」的阶段烧光重投次数，之后再也不会重投。
+这里有两道闸，缺一不可：
+
+  · 本轮上限：如果在这条 guid 失败之后 nixbot 又成功接收过**别的** delivery，
+    说明它已经活了，这条的本轮计数清零重来。否则 nixbot 宕机一小时就足以让所有
+    事件在「服务还没起来」的阶段烧光次数，之后再也不会重投。
+    但清零本身是个隐患：一条每次都 5xx 的毒 delivery（payload 真有问题）会
+    「放弃 → 别的 delivery 成功 → 清零 → 再投」，永不停歇。
+  · 累计上限：`total` 永不因「服务恢复」清零，默认 12 次封顶，专治上面这种毒
+    delivery。到了就打一条 warning 永久放弃（状态里 `notified=permanent`，
+    不会每轮重刷日志）。
+
+至于「一次重投成功了、GitHub 界面上那条还是红的」：投递列表是 append-only 的，
+红的是第一个 attempt 的记录，成功的是同一 guid 下新的一条。判定只看组内有没有
+任何一次 2xx（`classify()` 的 `already-succeeded`），所以**不会**因此重复重投。
 
 ## 重投是安全的
 
@@ -347,18 +358,40 @@ def run(args: argparse.Namespace) -> int:
         if entry.get("attempts") and (entry.get("last") or 0) < healthy_epoch:
             LOGGER.debug("resetting attempt counter for %s: nixbot accepted another delivery since", guid)
             entry["attempts"] = 0
-            entry.pop("gave_up", None)
+            # 只清掉「本轮放弃」的提示；永久放弃是终态，必须留着，
+            # 否则每恢复一次就要把那条 warning 再打一遍。
+            if entry.get("notified") == "episode":
+                entry.pop("notified")
             state[guid] = entry
             changed = True
 
-        if (entry.get("attempts") or 0) >= args.max_attempts:
+        # 两道闸：total 是累计上限（不会被「服务恢复」清零，专治每次都 5xx 的
+        # 毒 delivery —— 否则下面每次恢复都会再放 3 次，永远停不下来）；
+        # attempts 是本轮上限。
+        total = entry.get("total") or 0
+        if total >= args.max_total_attempts:
             exhausted += 1
-            # 只在前一次放弃的那一刻告警一次，否则 journal 每 10 分钟刷一遍。
-            if not entry.get("gave_up"):
-                entry["gave_up"] = True
+            if entry.get("notified") != "permanent":
+                entry["notified"] = "permanent"
                 changed = True
                 LOGGER.warning(
-                    "giving up on %s (%s, delivery %s): %s, already redelivered %d time(s)",
+                    "giving up permanently on %s (%s, delivery %s): %s, %d redeliveries total",
+                    guid,
+                    event,
+                    latest.get("id"),
+                    reason,
+                    total,
+                )
+            continue
+
+        if (entry.get("attempts") or 0) >= args.max_attempts:
+            exhausted += 1
+            # 只在放弃的那一刻告警一次，否则 journal 每 10 分钟刷一遍。
+            if entry.get("notified") != "episode":
+                entry["notified"] = "episode"
+                changed = True
+                LOGGER.warning(
+                    "giving up on %s (%s, delivery %s) for now: %s, %d redeliveries this round",
                     guid,
                     event,
                     latest.get("id"),
@@ -393,17 +426,20 @@ def run(args: argparse.Namespace) -> int:
         )
         redelivered += 1
         entry["attempts"] = (entry.get("attempts") or 0) + 1
+        entry["total"] = (entry.get("total") or 0) + 1
         entry["last"] = now
+        entry.pop("notified", None)
         state[guid] = entry
         changed = True
         LOGGER.info(
-            "redelivered %s (%s, delivery %s): %s, attempt %d/%d",
+            "redelivered %s (%s, delivery %s): %s, attempt %d/%d this round, %d total",
             guid,
             event,
             latest.get("id"),
             reason,
             entry["attempts"],
             args.max_attempts,
+            entry["total"],
         )
 
     if changed and not args.dry_run:
@@ -430,6 +466,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--state-file", required=True)
     parser.add_argument("--lookback-hours", type=int, default=24)
     parser.add_argument("--max-attempts", type=int, default=3)
+    parser.add_argument("--max-total-attempts", type=int, default=12)
     parser.add_argument("--cooldown-minutes", type=int, default=20)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--verbose", action="store_true")
