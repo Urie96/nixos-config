@@ -3,7 +3,7 @@
     services.navidrome = {
       enable = true;
       settings = {
-        MusicFolder = "/var/lib/navidrome/music";
+        MusicFolder = "/var/lib/music";
         Address = "unix:/run/navidrome/navidrome.sock";
         UnixSocketPerm = "666";
         SessionTimeout = "240h";
