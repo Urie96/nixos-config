@@ -132,6 +132,12 @@
                   icon = "https://calibre.lubui.com:8443/static/favicon.ico";
                   url = "https://calibre.lubui.com:8443";
                 })
+                (ifEnabled config.services.bookorbit.enable {
+                  title = "BookOrbit";
+                  description = "电子书 / PDF / 漫画 / 有声书库";
+                  icon = "https://bookorbit.lubui.com:8443/pwa-icon-source.svg";
+                  url = "https://bookorbit.lubui.com:8443";
+                })
                 (ifEnabled (config.systemd.services ? ownfoil) {
                   title = "Ownfoil";
                   description = "Switch 游戏库与商店";

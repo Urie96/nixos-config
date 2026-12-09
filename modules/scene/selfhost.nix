@@ -50,6 +50,7 @@
       audiobookshelf
       searx
       calibre
+      bookorbit
       kosync
       ownfoil
       tgdl
