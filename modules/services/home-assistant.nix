@@ -1,50 +1,54 @@
 {
   flake.nixosModules.home-assistant =
     {
-      config,
-      pkgs,
       inputs',
       ...
     }:
     let
-      customComponents = inputs'.nur-packages.legacyPackages.hassComponents.override {
-        home-assistant = config.services.home-assistant.package;
-      };
+      nur = inputs'.nur-packages.legacyPackages;
+      # HA 实体用 nur 的 nixpkgs（26.11）里的 home-assistant，和 pkgs/hass-* 组件
+      # 同一个 nixpkgs。具体要哪些集成是这台机器的选择，所以 override 放在这里：
+      # 只改 extraComponents/extraPackages，不动 python3Packages，因此组件不用再
+      # override 一次（NixOS 模块还会把 customComponents 的
+      # propagatedBuildInputs 并进 extraPackages）。
+      home-assistant = nur.home-assistant.override (oldArgs: {
+        extraComponents = oldArgs.extraComponents or [ ] ++ [
+          "esphome"
+          "tasmota"
+          "mqtt"
+          "mobile_app"
+          "google_translate"
+          "ffmpeg"
+          "zeroconf"
+          "homekit"
+          # "whisper"
+          "piper"
+          "mcp_server"
+          "open_router"
+          "matter"
+          "wled"
+          "music_assistant"
+          "history"
+        ];
+        # extraComponents 只带上 HA 里的集成代码，不会自动装它们的 python
+        # 依赖，所以这些包要单独列出来（模块自带的 extraPackages 选项只作用在
+        # 模块一层，这里直接给包更直观）。
+        extraPackages =
+          ps: with ps; [
+            pyatv
+            aiohomekit
+            python-otbr-api
+            wyoming
+          ];
+      });
     in
     {
       services.home-assistant = {
         enable = true;
-        # 直接继承pkg，因为module的extraComponents似乎没有自动安装python依赖
-        package = pkgs.home-assistant.override (oldArgs: {
-          extraComponents = oldArgs.extraComponents or [ ] ++ [
-            "esphome"
-            "tasmota"
-            "mqtt"
-            "mobile_app"
-            "google_translate"
-            "ffmpeg"
-            "zeroconf"
-            "homekit"
-            # "whisper"
-            "piper"
-            "mcp_server"
-            "open_router"
-            "matter"
-            "wled"
-            "music_assistant"
-            "history"
-          ];
-          extraPackages =
-            ps: with ps; [
-              pyatv
-              aiohomekit
-              python-otbr-api
-              wyoming
-            ];
-        });
-        customComponents = with customComponents; [
-          sonoff_lan
-          volc_tts
+        package = home-assistant;
+        customComponents = with nur; [
+          hass-sonoff-lan
+          hass-volc-tts
         ];
         config = {
           "automation ui" = "!include automations.yaml";
