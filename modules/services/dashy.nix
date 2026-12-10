@@ -158,6 +158,12 @@
                   # RPC 设置写进浏览器，之后照常访问根路径也行。
                   url = "https://aria.lubui.com:8443/rpc-set";
                 })
+                (ifEnabled (config.systemd.services ? yt-dlp-web-ui) {
+                  description = "yt-dlp 下载队列与订阅";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/youtube.png";
+                  title = "yt-dlp Web UI";
+                  url = "https://ytdlp.lubui.com:8443";
+                })
 
                 # —— 阅读与笔记 ——
                 (ifEnabled config.services.freshrss.enable {

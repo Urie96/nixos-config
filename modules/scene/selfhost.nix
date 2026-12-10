@@ -54,6 +54,7 @@
       kosync
       ownfoil
       tgdl
+      yt-dlp-web-ui
       xiaozhi-server-rs
       # pi-server
     ];
