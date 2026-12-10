@@ -92,7 +92,9 @@ imports = with self.nixosModules; [ foo ];
 
 所以 `wrappers.<name>` 这套选项在 Home Manager 里同样可用：`flake.homeModules.<name>` 是批量生成的 install 模块（`flake.nix` 里和 sysModules 一样显式传 `_class = "homeManager"`，因为 nix-on-droid 的 Home Manager eval 也不带 class），wrapper 自己的文件再补一个 `flake.homeModules.<name> = { wrappers.<name>.enable = true; }` 作为“装到 home”的入口。
 
-两者只差安装位置：home profile 在 PATH 上排在 `environment.systemPackages` 前面，不需要 `meta.priority`。目前 pi 走 home（见 `modules/wrappers/pi/default.nix`），其余 wrapper 仍装 system；覆盖配置的位置也跟着走——system 装的是 `wrappers.<name>.*`，home 装的是 `hm.wrappers.<name>.*`（例：`modules/scene/work.nix` 覆盖的是 `hm.wrappers.pi.settings`）。
+两者只差安装位置：home profile 在 PATH 上排在 `environment.systemPackages` 前面，不需要 `meta.priority`。目前所有 wrapper 都装 system，覆盖配置的位置是 `wrappers.<name>.*`；如果哪个 wrapper 该装 home，覆盖点就变成 `hm.wrappers.<name>.*`。
+
+有现成 Home Manager 模块的程序不要走 wrapper：直接实现成 `modules/features/<name>/` 里的 home 模块（例：`modules/features/pi/` 用上游 `programs.pi-coding-agent`，`modules/features/herdr/` 用上游 `programs.herdr`），装到哪个 class 由该模块自己的 `<class>Modules.<name>` 决定，覆盖点是上游那套 `programs.<x>.*` 选项。
 
 两个例外：
 

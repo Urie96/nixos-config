@@ -15,12 +15,12 @@ let
           email = "yangrui.0@bytedance.com";
         };
 
-        # pi 已经改成装进 home profile（见 modules/wrappers/pi/default.nix），
-        # 所以覆盖点在 hm.wrappers.pi，不再是 system 层的 wrappers.pi。
-        wrappers.pi = {
+        # pi 是 home-manager 模块（modules/features/pi/default.nix），覆盖点在
+        # hm.programs.pi-coding-agent。
+        programs.pi-coding-agent = {
           settings = {
-            # scene 是「按机器用途覆盖 wrapper 默认值」的地方，wrapper 里那套
-            # deepseek/deepseek-flash 是通用默认，这里用 mkForce 让 work 场景赢。
+            # scene 是「按机器用途覆盖 pi 默认值」的地方，modules/features/pi
+            # 里那套 deepseek/deepseek-flash 是通用默认，这里用 mkForce 让 work 场景赢。
             defaultModel = lib.mkForce "ep-20261120164206-s7lsp";
             defaultProvider = lib.mkForce "ark";
             enabledModels = [ "ark/*" ];

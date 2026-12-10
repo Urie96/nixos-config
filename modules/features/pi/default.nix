@@ -1,0 +1,224 @@
+{ self, ... }:
+let
+  # pi 走上游 home-manager 的 `programs.pi-coding-agent`。那个模块管 enable /
+  # package / extraPackages / configDir / settings / keybindings / models /
+  # context / appendSystem，但不认识 `mcp.json`、`themes/`、`skills/`、
+  # `prompts/` 这四类文件（以前的 wrapper 是整个 config 目录自己拼的），
+  # 所以在同一个选项命名空间下把它们补上。
+  homeModule =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.programs.pi-coding-agent;
+      jsonFormat = pkgs.formats.json { };
+    in
+    {
+      options.programs.pi-coding-agent = {
+        mcp = lib.mkOption {
+          type = jsonFormat.type;
+          default = { };
+          description = ''
+            Content of `mcp.json` in {option}`programs.pi-coding-agent.configDir`.
+            MCP servers go under `mcpServers`, each entry either
+            `{ command, args, env, cwd }` (stdio) or `{ url, headers }`
+            (streamable HTTP).
+          '';
+          example = {
+            mcpServers.filesystem = {
+              command = "npx";
+              args = [
+                "-y"
+                "@modelcontextprotocol/server-filesystem"
+                "."
+              ];
+            };
+          };
+        };
+
+        themes = lib.mkOption {
+          type = lib.types.attrsOf lib.types.path;
+          default = { };
+          description = ''
+            User themes, written to `themes/<name>.json` in
+            {option}`programs.pi-coding-agent.configDir`. The attribute name is
+            the theme name used by the `theme` setting (without `.json`).
+          '';
+        };
+
+        skills = lib.mkOption {
+          type = lib.types.attrsOf lib.types.path;
+          default = { };
+          description = ''
+            User skills, symlinked as directories to `skills/<name>` in
+            {option}`programs.pi-coding-agent.configDir`. The attribute name is
+            the directory name `pi` discovers the skill under.
+          '';
+        };
+
+        prompts = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.either lib.types.path lib.types.lines);
+          default = { };
+          description = ''
+            Prompt templates, written to `prompts/<name>` in
+            {option}`programs.pi-coding-agent.configDir`. The attribute name is
+            the file name, including the `.md` suffix.
+          '';
+        };
+      };
+
+      config = lib.mkIf cfg.enable {
+        home.file = lib.mkMerge [
+          (lib.mkIf (cfg.mcp != { }) {
+            "${cfg.configDir}/mcp.json".source = jsonFormat.generate "pi-coding-agent-mcp.json" cfg.mcp;
+          })
+
+          (lib.mapAttrs' (
+            name: value: lib.nameValuePair "${cfg.configDir}/themes/${name}.json" { source = value; }
+          ) cfg.themes)
+
+          (lib.mapAttrs' (
+            name: value: lib.nameValuePair "${cfg.configDir}/skills/${name}" { source = value; }
+          ) cfg.skills)
+
+          (lib.mapAttrs' (
+            name: value:
+            lib.nameValuePair "${cfg.configDir}/prompts/${name}" (
+              if lib.hm.strings.isPathLike value then { source = value; } else { text = value; }
+            )
+          ) cfg.prompts)
+        ];
+      };
+    };
+in
+{
+  # Home Manager 入口：pi 的配置和二进制都在 home profile，
+  # `programs.pi-coding-agent` 是上游模块自带的选项树。
+  flake.homeModules.pi =
+    {
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      nur = self.inputs.nur-packages.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+    in
+    {
+      imports = [ homeModule ];
+
+      home.packages = [
+        nur.obscura
+        pkgs.agent-browser
+      ];
+
+      programs.pi-coding-agent = {
+        enable = true;
+
+        # Node 入口（useBun = false）：Bun 编译出来的单文件二进制要求更新的
+        # CPU 指令集，Node 版没有这个限制。
+        package = self.inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.pi.override {
+          useBun = false;
+        };
+
+        # 通用默认值。scene 用 lib.mkForce 覆盖：这些是 json 里的叶子值
+        # （字符串/列表），不是能递归合并的 attrset。
+        settings = {
+          defaultModel = "deepseek-flash";
+          defaultProvider = "deepseek";
+          defaultThinkingLevel = "high";
+          enabledModels = [ "deepseek/deepseek-flash" ];
+          theme = "catppuccin-mocha";
+          packages = [
+            "${nur.piExtensions.pi-web-access}"
+            "${./extensions/notify.ts}"
+          ];
+          fullscreenExitOutput = "resume-hint";
+        };
+
+        keybindings = {
+          "app.interrupt" = [ "ctrl+c" ];
+          "app.clear" = [ ];
+          "tui.altScreen.previousPrompt" = [ "alt+ctrl+j" ];
+          "tui.altScreen.nextPrompt" = [ "alt+ctrl+l" ];
+          "tui.editor.cursorRight" = [ "right" ]; # 默认还包含ctrl+f
+          "tui.altScreen.search" = [ "ctrl+f" ];
+          "tui.altScreen.top" = [ "alt+ctrl+i" ];
+          "tui.altScreen.bottom" = [ "alt+ctrl+k" ];
+        };
+
+        themes.catppuccin-mocha = ./themes/catppuccin-mocha.json;
+        appendSystem = ./APPEND_SYSTEM.md;
+
+        prompts = builtins.mapAttrs (n: _: ./prompts + "/${n}") (
+          lib.filterAttrs (_: type: type == "regular") (builtins.readDir ./prompts)
+        );
+
+        models.providers.deepseek.models = [
+          {
+            contextWindow = 1000000;
+            id = "deepseek-flash";
+            input = [
+              "text"
+              "image"
+            ];
+            reasoning = true;
+            maxTokens = 384000;
+          }
+        ];
+
+        skills =
+          (with nur.skills; {
+            inherit
+              tmux
+              handoff
+              teach
+              writing-for-agents
+              grilling
+              context7-cli
+              ;
+          })
+          // {
+            agent-browser = "${pkgs.agent-browser}/skills";
+          };
+
+        mcp.mcpServers.obscura = {
+          # 写绝对路径，不依赖 PATH：mcp server 由 pi 自己 spawn，不受
+          # 交互 shell 的 PATH 影响，免得 pi 从别处启动时找不到。
+          command = "${nur.obscura}/bin/obscura";
+          args = [
+            "mcp"
+            "--allow-private-network"
+          ];
+          description = "Headless browser: render and extract web pages";
+        };
+      };
+
+      # 关掉 pi 启动时对 pi.dev 的请求（版本检查 + 模型目录刷新）。
+      # PI_TELEMETRY=0 / PI_SKIP_VERSION_CHECK=1 已经由 llm-agents 的 package
+      # wrapper 设好（见该 package.nix 的 postInstall），上游 HM 模块没有 env
+      # 选项，所以只剩这一个要自己加。
+      home.sessionVariables.PI_OFFLINE = "1";
+    };
+
+  # 系统级入口只把主用户的 Home Manager 挂上（`hm` 别名见 modules/home/home.nix），
+  # 不能直接 import Home Manager 模块（会在 NixOS/system-manager 里定义不存在的
+  # `home.packages`）。
+  flake.nixosModules.pi = {
+    hm.imports = [ self.homeModules.pi ];
+  };
+
+  flake.darwinModules.pi = {
+    hm.imports = [ self.homeModules.pi ];
+  };
+
+  flake.sysModules.pi = {
+    hm.imports = [ self.homeModules.pi ];
+  };
+
+  flake.droidModules.pi = {
+    hm.imports = [ self.homeModules.pi ];
+  };
+}
