@@ -201,7 +201,7 @@ let
           };
         };
 
-        wrappers.pi.settings.packages = [
+        programs.pi-coding-agent.settings.packages = [
           "${pkgs.herdr}/share/herdr/integrations/pi/herdr-agent-state.ts"
         ];
 
