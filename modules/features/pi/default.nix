@@ -54,7 +54,8 @@ let
           default = { };
           description = ''
             User skills, symlinked as directories to `skills/<name>` in
-            {option}`programs.pi-coding-agent.configDir`.
+            {option}`programs.pi-coding-agent.configDir`. The attribute name is
+            the directory name `pi` discovers the skill under.
           '';
         };
 
@@ -168,19 +169,20 @@ in
           }
         ];
 
-        skills = [
-          pkgs.agent-browser
-        ]
-        ++ (with nur.skills; {
-          inherit
-            tmux
-            handoff
-            teach
-            writing-for-agents
-            grilling
-            context7-cli
-            ;
-        });
+        skills =
+          (with nur.skills; {
+            inherit
+              tmux
+              handoff
+              teach
+              writing-for-agents
+              grilling
+              context7-cli
+              ;
+          })
+          // {
+            agent-browser = "${pkgs.agent-browser}/skills";
+          };
 
         mcp.mcpServers.obscura = {
           # 写绝对路径，不依赖 PATH：mcp server 由 pi 自己 spawn，不受
