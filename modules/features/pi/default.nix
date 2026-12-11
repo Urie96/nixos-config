@@ -253,6 +253,10 @@ in
       # （版本检查 + 模型目录刷新）。环境变量优先于
       # ~/.config/rpiv-web-tools/config.json，所以这里声明一次就够了，
       # `/web-tools` 写出来的文件不会盖掉这两个值。
+      #
+      # SEARXNG_API_KEY 不在这里：它来自 modules/features/api-keys.nix 的 clan
+      # 共享 vars（`set -gx` 进 fish，所有机器同一份），服务端由 nginx 校验。
+      # 注意 provider 只支持 `Authorization: Bearer`，所以搜索端不要改成 basic auth。
       # PI_TELEMETRY=0 / PI_SKIP_VERSION_CHECK=1 已经由 llm-agents 的 package
       # wrapper 设好（见该 package.nix 的 postInstall），上游 HM 模块没有 env
       # 选项，所以剩下的要自己加。
