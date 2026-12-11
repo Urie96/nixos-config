@@ -15,6 +15,31 @@ let
     let
       cfg = config.programs.pi-coding-agent;
       jsonFormat = pkgs.formats.json { };
+
+      # 把一个 skill 落成含 SKILL.md 的目录：内联文本 / 单个文件生成
+      # SKILL.md，目录则原样符号链接过去。
+      mkSkillDir =
+        content:
+        if lib.isPath content then
+          if lib.pathIsDirectory content then
+            content
+          else
+            pkgs.writeTextDir "SKILL.md" (builtins.readFile content)
+        else if lib.hm.strings.isPathLike content then
+          pkgs.runCommandLocal "pi-skill" { } ''
+            source=${lib.escapeShellArg "${content}"}
+            if [[ -d "$source" ]]; then
+              ln -s "$source" "$out"
+            elif [[ -f "$source" ]]; then
+              mkdir -p "$out"
+              cp "$source" "$out/SKILL.md"
+            else
+              echo "pi skill source '$source' is neither a file nor a directory" >&2
+              exit 1
+            fi
+          ''
+        else
+          pkgs.writeTextDir "SKILL.md" content;
     in
     {
       options.programs.pi-coding-agent = {
@@ -50,12 +75,38 @@ let
         };
 
         skills = lib.mkOption {
-          type = lib.types.attrsOf lib.types.path;
+          type = lib.types.attrsOf (lib.types.either lib.types.lines lib.types.path);
           default = { };
+          defaultText = lib.literalExpression "{ }";
           description = ''
-            User skills, symlinked as directories to `skills/<name>` in
-            {option}`programs.pi-coding-agent.configDir`. The attribute name is
-            the directory name `pi` discovers the skill under.
+            Custom skills for Pi, following the
+            [Agent Skills specification](https://agentskills.io/specification).
+
+            Each skill is symlinked to `skills/<name>` in
+            {option}`programs.pi-coding-agent.configDir`, where the attribute
+            name is the directory name. The value is either:
+
+            - inline {file}`SKILL.md` content ({type}`lines`),
+            - a path to an existing {file}`SKILL.md` file, or
+            - a path to a skill directory (the directory holding
+              {file}`SKILL.md`), symlinked as-is.
+
+            For skills shipped by a package, point at the skill directory
+            inside it rather than at the package root, e.g.
+            {file}`"''${pkgs.agent-browser}/skills/agent-browser"`.
+          '';
+          example = lib.literalExpression ''
+            {
+              pdf-processing = '''
+                ---
+                name: pdf-processing
+                description: Extract text and tables from PDF files. Use when working with PDF files.
+                ---
+
+                Use pdfplumber to extract text from PDFs.
+              ''';
+              agent-browser = "''${pkgs.agent-browser}/skills/agent-browser";
+            }
           '';
         };
 
@@ -81,7 +132,9 @@ let
           ) cfg.themes)
 
           (lib.mapAttrs' (
-            name: value: lib.nameValuePair "${cfg.configDir}/skills/${name}" { source = value; }
+            name: content: lib.nameValuePair "${cfg.configDir}/skills/${name}" {
+              source = mkSkillDir content;
+            }
           ) cfg.skills)
 
           (lib.mapAttrs' (
@@ -170,18 +223,18 @@ in
         ];
 
         skills =
-          (with nur.skills; {
-            inherit
-              tmux
-              handoff
-              teach
-              writing-for-agents
-              grilling
-              context7-cli
-              ;
-          })
+          lib.genAttrs
+            [
+              "tmux"
+              "handoff"
+              "teach"
+              "writing-for-agents"
+              "grilling"
+              "context7-cli"
+            ]
+            (name: "${nur.skills.${name}}/skills/${name}")
           // {
-            agent-browser = "${pkgs.agent-browser}/skills";
+            agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
           };
 
         mcp.mcpServers.obscura = {

@@ -6,7 +6,8 @@
     }:
     let
       nur = inputs'.nur-packages.legacyPackages;
-      # HA 实体用 nur 的 nixpkgs（26.11）里的 home-assistant，和 pkgs/hass-* 组件
+      # HA 实体用 nur 的 nixpkgs（26.11）里的 home-assistant，和
+      # nur.hassComponents（pkgs/hassComponents/，源码由 sources/ 里 nivv 维护）
       # 同一个 nixpkgs。具体要哪些集成是这台机器的选择，所以 override 放在这里：
       # 只改 extraComponents/extraPackages，不动 python3Packages，因此组件不用再
       # override 一次（NixOS 模块还会把 customComponents 的
@@ -46,9 +47,9 @@
       services.home-assistant = {
         enable = true;
         package = home-assistant;
-        customComponents = with nur; [
-          hass-sonoff-lan
-          hass-volc-tts
+        customComponents = with nur.hassComponents; [
+          sonoff-lan
+          volc-tts
         ];
         config = {
           "automation ui" = "!include automations.yaml";
