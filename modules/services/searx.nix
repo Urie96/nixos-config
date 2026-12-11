@@ -27,8 +27,12 @@
       # 的话 public_instance 会把 limiter 强制装回来，并强制 link_token = true。
       #
       # token 用 sops 模板渲染成 nginx 的 map：`include` 只能在启动时读文件，
-      # 而 `if ($http_authorization != "Bearer <token>")` 需要字面量。模板默认
-      # root:0400，nginx master 以 root 启动，够用。
+      # 而 `if ($http_authorization != "Bearer <token>")` 需要字面量。
+      #
+      # 权限必须是 root:nginx 0440：nixpkgs 的 nginx unit 是 `User=nginx`
+      # （master 也不是 root，靠 `CAP_NET_BIND_SERVICE` 绑 80/443），而且
+      # `nginx-pre-start` 的 `nginx -t` 也以 nginx 身份跑，root:0400 会直接
+      # `open() ... failed (13: Permission denied)` 把服务挡在启动阶段。
       sops.templates."searx-nginx-auth.conf" = {
         content = ''
           map $http_authorization $searx_authorized {
@@ -37,7 +41,8 @@
           }
         '';
         owner = "root";
-        mode = "0400";
+        group = "nginx";
+        mode = "0440";
       };
 
       services.searx = {
@@ -165,8 +170,14 @@
       # `map_hash_bucket_size` 必不可少：map 的 key 是 `Bearer <64 位 hex>`（71
       # 字节），nginx 不按 key 长度自动扩 bucket，默认值会在启动时直接
       # `emerg: could not build map_hash, you should increase map_hash_bucket_size`。
+      #
+      # 必须用 nixpkgs 的 `mapHashBucketSize` 选项，不能写进 commonHttpConfig：
+      # nginx 1.30 起该指令只能在**第一个 `map` 块之前**出现，而 commonHttpConfig
+      # 被拼在模块自带的 `map $http_upgrade $connection_upgrade` 之后，会报
+      # `"map_hash_bucket_size" directive is duplicate`。`mapHashBucketSize`
+      # 的输出位置就在那个 map 之前。
+      services.nginx.mapHashBucketSize = 128;
       services.nginx.commonHttpConfig = ''
-        map_hash_bucket_size 128;
         include ${config.sops.templates."searx-nginx-auth.conf".path};
       '';
 
