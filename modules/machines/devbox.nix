@@ -122,25 +122,37 @@
                   age.keyFile = "/var/lib/sops-nix/key.txt";
                 };
 
-                # nix-daemon 的 /etc/systemd/system/nix-daemon.service 是官方安装脚本放的
-                # 符号链接（→ /nix/var/nix/profiles/default/...），仓库不接管这个 unit 文件，
-                # 只加一个 drop-in 覆盖它的环境变量：
+                # nix-daemon 像 NixOS 那样由 system-manager 接管（unit 内容和版本都跟着
+                # nix.package 走，不再是官方安装脚本留下的 2.x 旧 unit）：
                 #
-                #   · 不用 systemd.services.nix-daemon：那会让 system-manager 试图自己写
-                #     /etc/systemd/system/nix-daemon.service，而 etc 激活对「已存在且非
-                #     system-manager 管理的文件」只会 warn 然后跳过（.wants/.requires 例外），
-                #     结果 unit 没被接管、drop-in 也没生成。
-                #   · replaceExisting 必须为 true：这份 override.conf 目前是手写的，不置位
-                #     同样只会 warn 跳过；旧文件会被备份成
-                #     override.conf.system-manager-backup（systemd 不读非 *.conf，无副作用）。
-                environment.etc."systemd/system/nix-daemon.service.d/override.conf" = {
-                  replaceExisting = true;
-                  text = ''
-                    [Service]
-                    Environment=http_proxy=${proxy}
-                    Environment=https_proxy=${proxy}
-                    Environment=no_proxy=${no_proxy}
-                  '';
+                #   · nix 包自带 lib/systemd/system/nix-daemon.{service,socket}，
+                #     systemd.packages 会把它们链进来；
+                #   · 同时又定义了 systemd.services/sockets.nix-daemon，于是 system-manager
+                #     不覆盖包里那份 unit，而是生成 nix-daemon.{service,socket}.d/
+                #     overrides.conf 叠加（见 system-manager 的 nix/modules/systemd.nix）。
+                #
+                # 前置条件（一次性手工操作）：/etc/systemd/system/nix-daemon.{service,socket}
+                # 是官方安装脚本放的符号链接，etc 激活对「已存在且非本工具管理的文件」只会
+                # warn 然后跳过（crates/system-manager-engine/src/activate/etc_files.rs），
+                # 所以必须先删掉：
+                #   sudo rm /etc/systemd/system/nix-daemon.{service,socket}
+                # sockets.target.wants/ 之类的依赖目录是例外，会被自动接管。
+                systemd.packages = [ config.nix.package ];
+                systemd.sockets.nix-daemon.wantedBy = [ "sockets.target" ];
+                systemd.services.nix-daemon = {
+                  # 进 services.json 的只有我们这份 overrides.conf，而它带 X-Restart-Triggers
+                  # → nix 版本或 nix.conf 变化时 system-manager 才会 reload-or-restart。
+                  # 包里那份 unit 的 store path 变了 system-manager 是看不见的，所以这里
+                  # 显式把两者都列为触发器。
+                  restartTriggers = [
+                    config.nix.package
+                    config.environment.etc."nix/nix.conf".source
+                  ];
+                  environment = {
+                    http_proxy = proxy;
+                    https_proxy = proxy;
+                    no_proxy = no_proxy;
+                  };
                 };
               }
             )
