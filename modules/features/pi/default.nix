@@ -132,7 +132,8 @@ let
           ) cfg.themes)
 
           (lib.mapAttrs' (
-            name: content: lib.nameValuePair "${cfg.configDir}/skills/${name}" {
+            name: content:
+            lib.nameValuePair "${cfg.configDir}/skills/${name}" {
               source = mkSkillDir content;
             }
           ) cfg.skills)
@@ -185,7 +186,7 @@ in
           enabledModels = [ "deepseek/deepseek-flash" ];
           theme = "catppuccin-mocha";
           packages = [
-            "${nur.piExtensions.pi-web-access}"
+            "${nur.piExtensions.juicesharp-rpiv-web-tools}"
             "${./extensions/notify.ts}"
           ];
           fullscreenExitOutput = "resume-hint";
@@ -223,17 +224,15 @@ in
         ];
 
         skills =
-          lib.genAttrs
-            [
-              "tmux"
-              "handoff"
-              "teach"
-              "writing-for-agents"
-              "grilling"
-              "context7-cli"
-              "ui-ux-pro-max"
-            ]
-            (name: "${nur.skills.${name}}/skills/${name}")
+          lib.genAttrs [
+            "tmux"
+            "handoff"
+            "teach"
+            "writing-for-agents"
+            "grilling"
+            "context7-cli"
+            "ui-ux-pro-max"
+          ] (name: "${nur.skills.${name}}/skills/${name}")
           // {
             agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
           };
@@ -250,11 +249,18 @@ in
         };
       };
 
-      # 关掉 pi 启动时对 pi.dev 的请求（版本检查 + 模型目录刷新）。
+      # rpiv-web-tools 的 SearXNG 后端 + 关掉 pi 启动时对 pi.dev 的请求
+      # （版本检查 + 模型目录刷新）。环境变量优先于
+      # ~/.config/rpiv-web-tools/config.json，所以这里声明一次就够了，
+      # `/web-tools` 写出来的文件不会盖掉这两个值。
       # PI_TELEMETRY=0 / PI_SKIP_VERSION_CHECK=1 已经由 llm-agents 的 package
       # wrapper 设好（见该 package.nix 的 postInstall），上游 HM 模块没有 env
-      # 选项，所以只剩这一个要自己加。
-      home.sessionVariables.PI_OFFLINE = "1";
+      # 选项，所以剩下的要自己加。
+      home.sessionVariables = {
+        PI_OFFLINE = "1";
+        WEB_SEARCH_PROVIDER = "searxng";
+        SEARXNG_URL = "https://search.lubui.com:8443";
+      };
     };
 
   # 系统级入口只把主用户的 Home Manager 挂上（`hm` 别名见 modules/home/home.nix），
