@@ -231,6 +231,7 @@ in
               "writing-for-agents"
               "grilling"
               "context7-cli"
+              "ui-ux-pro-max"
             ]
             (name: "${nur.skills.${name}}/skills/${name}")
           // {
