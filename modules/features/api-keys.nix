@@ -31,6 +31,9 @@ let
     OPENCODE_API_KEY = "opencode-api-key";
     OPENROUTER_API_KEY = "openrouter-api-key";
     PAPERLESS_TOKEN = "paperless-token";
+    # pi 的 web_search 打自建 SearXNG，token 由 nginx 校验（见
+    # modules/services/searx.nix），值是我们自己随机生成的，不来自外部申请。
+    SEARXNG_API_KEY = "searxng-api-key";
     XIAOMI_API_KEY = "xiaomi-api-key";
     YYBBCODE_API_KEY = "yybbcode-api-key";
   };

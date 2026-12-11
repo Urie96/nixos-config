@@ -13,6 +13,8 @@
   #   - 自定义命令**不进** settings.json（内容永不进文件的硬约束），只能整段写进 UserDefaults
   #     的 `customCommands` 键。这一段没有文件监听，所以内容变了会顺手把正在跑的 App 优雅
   #     退出、再按 login item 拉起来；settings.json 不需要重启（App 自己 watch，150 ms 内生效）。
+  #     同一份 JSON 还会落成 `~/.config/tinycast/commands.json`（软链到 /nix/store，只读）：
+  #     App 不读它，它只是给人看的「当前全部自定义命令」清单，用来 diff / 排查 plist 里那段 Data。
   #
   # 用法（机器侧，只写差异）：
   #
@@ -216,6 +218,16 @@
 
       commandsJSON = pkgs.writeText "tinycast-custom-commands.json" (builtins.toJSON records);
 
+      # 同内容的可读版本，落到 `~/.config/tinycast/commands.json`（和 settings.json 一样的缩进/键排序）。
+      commandsJSONPretty =
+        pkgs.runCommand "tinycast-commands.json"
+          {
+            nativeBuildInputs = [ pkgs.jq ];
+          }
+          ''
+            jq -S . ${commandsJSON} > $out
+          '';
+
       # `defaults write -data` 要十六进制：构建期把文件翻成 hex，激活脚本只负责搬运。
       commandsHex = pkgs.runCommand "tinycast-custom-commands.hex" { } ''
         ${lib.getExe' pkgs.coreutils "od"} -An -tx1 -v ${commandsJSON} | ${lib.getExe' pkgs.coreutils "tr"} -d ' \n' > $out
@@ -278,6 +290,10 @@
         (lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isDarwin) {
           # 软链到 /nix/store：Nix 是严格权威，App 自己保存会撞只读 store 并报一次 HUD。
           home.file.".config/tinycast/settings.json".source = settingsJSON;
+
+          # 自定义命令的只读清单：真正生效的是下面写进 UserDefaults 的那段 Data，这里只是
+          # 把同一份内容摊成能直接读/grep 的文件，方便确认「现在到底有哪些命令」。
+          home.file.".config/tinycast/commands.json".source = commandsJSONPretty;
 
           # 自定义命令没有文件监听，只有重启 App 才读得到；顺带在写入后自动重启。
           home.activation.tinycastCustomCommands = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

@@ -11,8 +11,10 @@
         name = "adb-tools";
         runtimeInputs = with pkgs; [
           android-tools
+          coreutils
           curl
           fzf
+          gawk
           jq
           openssh
           rbw
