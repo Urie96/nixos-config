@@ -28,7 +28,7 @@
             sops
             work
             gitea-work
-            # 下面四个是 devbox 的服务；每个 secret 的 generator 就写在对应服务
+            # 下面这些是 devbox 的服务；每个 secret 的 generator 就写在对应服务
             # 模块里（harmonia → nix-sign，niks3-work → niks3，
             # gitea-runner-work → gitea token，nix-access-token → github token），
             # 上面那台假机器会把它们搬进 clan（见 modules/features/clan-vars.nix）。
@@ -36,6 +36,12 @@
             gitea-runner-work
             niks3-work
             nix-access-token
+            # nixbot：本机自建 CI（目前只起服务，forge 还没接，见
+            # modules/services/nixbot/default.nix 的 flake.sysModules.nixbot）。
+            nixbot
+            # 远端 builder：aarch64-darwin 派给 work-macbook（nix-builder-ssh 那把
+            # 共享 key 也在这里声明，所以假机器会把它算进 devbox 的 vars）。
+            nix-builders-client-work
             # 定时从 cache.lubui.com 拉 desired-state 清单并切换（见下面 pullDeploy）
             pull-deploy
           ])

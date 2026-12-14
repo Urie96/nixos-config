@@ -1,6 +1,15 @@
 { self, ... }:
-# 远程 builder 派发：aarch64-linux 交给 orangepi5plus，aarch64-darwin 交给 mac-mini，
-# x86_64-linux 由 home-server 自己编（本机始终是隐式的本地 builder）。
+# 远程 builder 派发，按「哪一组 client 用」分成两套（名字后缀就是组名）：
+#
+#   home：home-server 派给 orangepi5plus（aarch64-linux）和 mac-mini
+#         （aarch64-darwin），x86_64-linux 由 home-server 自己编。
+#   work：devbox 派给 work-macbook（aarch64-darwin），x86_64-linux 自己编。
+#
+# 两组共用同一个 access key 生成器（`nix-builder-ssh`）和同一份 builder 侧模块
+# 内容 —— builder 那边做的事就是「把这条 key 的公钥写进 root 的 authorized_keys」，
+# 和 client 是哪一组无关。拆成 -home / -work 是为了在 import 处一眼看出这台机
+# 属于哪一边，并且以后某一边要调整（不同 key、不同 maxJobs、不同用户）时
+# 有地方落。
 #
 # 为什么不用 clan 的 `deploy.buildHost`：那是「把这次 nixos-rebuild 挪到另一台机器上
 # 执行」，每台机器只能指定一个，且要求架构与目标一致；这里要的是 nix daemon 级别的
@@ -59,10 +68,10 @@ let
       pubKey = lib.trim config.clan.core.vars.generators.${keyName}.files.${publicFile}.value;
     in
     ''restrict,command="${config.nix.package}/bin/nix-daemon --stdio" ${pubKey}'';
-in
-{
-  # ── builder 侧 ────────────────────────────────────────────────────────
-  flake.nixosModules.nix-builders-builder =
+
+  # builder 侧：nixos / darwin 两份内容不同（darwin 还要补 root 的 uid/gid），
+  # 但每组（home / work）各自复用同一份，所以先绑成 let 再按组导出。
+  nixosBuilder =
     { config, lib, ... }:
     {
       imports = [ accessKey ];
@@ -72,7 +81,7 @@ in
       users.users.root.openssh.authorizedKeys.keys = [ (restrictedKey lib config) ];
     };
 
-  flake.darwinModules.nix-builders-builder =
+  darwinBuilder =
     { config, lib, ... }:
     {
       imports = [ accessKey ];
@@ -90,8 +99,17 @@ in
       };
     };
 
-  # ── client 侧（home-server）───────────────────────────────────────────
-  flake.nixosModules.nix-builders-client =
+in
+{
+  # ── builder 侧（home 组：orangepi5plus / mac-mini）────────────────────
+  flake.nixosModules.nix-builders-builder-home = nixosBuilder;
+  flake.darwinModules.nix-builders-builder-home = darwinBuilder;
+
+  # ── builder 侧（work 组：work-macbook）──────────────────────────────
+  flake.darwinModules.nix-builders-builder-work = darwinBuilder;
+
+  # ── client 侧（home 组：home-server）───────────────────────────────
+  flake.nixosModules.nix-builders-client-home =
     { config, ... }:
     let
       sshKey = config.clan.core.vars.generators.${keyName}.files.${privateFile}.path;
@@ -150,5 +168,86 @@ in
         ];
         publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGqNUf+y2y3uD+HbjS8PZQW9HsIgbgea2uIqyy+3GJrb";
       };
+    };
+
+  # ── client 侧（work 组：devbox / system-manager）──────────────────
+  # devbox 是公司内网的 x86_64-linux，自己编 x86_64-linux；只有跨到
+  # aarch64-darwin（比如 nixbot 要构建 work-macbook 的 darwin 配置）时需要远端：
+  # work-macbook 是原生 aarch64-darwin，网络也在公司内网，正好接这一格。
+  #
+  # 和 home-server 那套共用同一个 `nix-builder-ssh` 生成器（share = true）：私钥
+  # 由 clan vars 生成、sops 投到 devbox，私钥文件属主是 root（nix daemon 以 root
+  # 跑，ssh 由 daemon 发起，不是主用户）。builder 侧只要 work-macbook 也 import
+  # 了 flake.darwinModules.nix-builders-builder-work，root 的 authorized_keys 里就有
+  # 这条 key 的公钥（restrict + 强制 `nix-daemon --stdio`）。
+  #
+  # 首次在 devbox 上生效需要把 devbox 加进这把 key 的 recipient（原来是
+  # home-server / orangepi5plus / mac-mini）：已经跑过
+  #   clan vars fix devbox -g nix-builder-ssh
+  # （给 vars/shared/nix-builder-ssh/nix-builder-ssh.key/secret 补上 devbox 的
+  # 公钥）。以后新增消费机器就重跑同一条命令。
+  #
+  # 注意：sops 解不开时 sops-install-secrets 会让整次激活失败，而 devbox 是
+  # pull-deploy 自动切——所以 recipient 必须和代码一起上去。
+  flake.sysModules.nix-builders-client-work =
+    { config, lib, ... }:
+    let
+      # system-manager 侧没有 clan 的 vars→sops 接线，secret 路径就是
+      # modules/machines/devbox.nix 里 clanVars.sopsSecretsFor 声明出来的那个名字。
+      sshKey = config.sops.secrets."vars/shared/${keyName}/${privateFile}".path;
+    in
+    {
+      imports = [ accessKey ];
+
+      nix.distributedBuilds = true;
+
+      # 和 home-server 一样 fail 而不是悄悄本地编：本地是 x86_64-linux，跨架构
+      # 本来也编不了 aarch64-darwin，让报错直白一点。
+      nix.settings.fallback = lib.mkForce false;
+
+      nix.buildMachines = [
+        {
+          # 地址刻意不写死：work-macbook 是笔记本，IP 会变，由 /etc/hosts 里的
+          # `work-macbook` 解析（本文件不改 /etc/hosts）。
+          #
+          # 端口 2222 是全仓库约定（公司网络不放 22 的入站）：这台机的
+          # launchd.daemons.sshd-work 监听 2222，你自己的 `~/.ssh/config` 也是
+          # 2222，三处各写一个 2222，不共享常量。
+          #
+          # 端口必须写在这里（`ssh-ng://root@host:port`）：真正发起连接的是
+          # nix daemon（root），它不读主用户的 ~/.ssh/config，那行 `Host
+          # work-macbook` 只对人手敲 ssh 有用。
+          hostName = "work-macbook:2222";
+          sshUser = builderUser;
+          inherit sshKey;
+          # 和 builder 侧 authorized_keys 的 forced command（nix-daemon --stdio）
+          # 对齐，旧 `ssh` 协议会跑 nix-store --serve 而对不上。
+          protocol = "ssh-ng";
+          systems = [ "aarch64-darwin" ];
+          maxJobs = 4;
+          speedFactor = 3;
+          supportedFeatures = [
+            "big-parallel"
+            "benchmark"
+          ];
+          # 主机公钥：null = 不在这里钉，让 ssh 去查 known_hosts。
+          #
+          # 必须能查到：nix 的 ssh-ng 走外部 ssh 客户端，没拿到 host key 就直接报
+          # `Host key verification failed.`（没有 accept-new 那层容错），而且
+          # daemon 以 root 跑，查的是 root 的 ~/.ssh/known_hosts 和
+          # /etc/ssh/ssh_known_hosts。二选一：
+          #
+          # 1) 钉在这里（推荐，声明式、不碰 /etc）：在 Mac 或 devbox 上取
+          #      ssh-keyscan -p 2222 -t ed25519 work-macbook | cut -d' ' -f2- | tr -d '\n' | base64 -w0
+          #    把输出（host key 是这台机自己的 ed25519 key，与端口无关）填到
+          #    下面。
+          # 2) 写进 devbox 的 /etc/ssh/ssh_known_hosts（非 22 端口要用
+          #    `[work-macbook]:2222` 这种写法）：
+          #      ssh-keyscan -p 2222 -t ed25519 work-macbook \
+          #        | sudo tee -a /etc/ssh/ssh_known_hosts
+          #    （system-manager 没声明的 /etc 文件不会被覆盖，换 IP 也不用重新部署）
+          publicHostKey = null;
+        }
+      ];
     };
 }

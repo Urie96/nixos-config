@@ -268,4 +268,60 @@
         '';
       };
     };
+
+  # ── system-manager（devbox）──────────────────────────────────────────────
+  # devbox 是 system-manager 的 x86_64-linux：没有 NixOS 的 nginx/ACME，也不是
+  # 真 clan 机器（vars 靠假机器 + sops 手工投），所以这里只搬「服务本体」：
+  #
+  #   · nginx.enable = false → socket unit 直接监听 TCP 8010，没有反代（要上
+  #     公网/要证书时再接 nginx 或内网网关）；
+  #   · 数据库复用 devbox 已启的 postgres（services.postgresql 那份 nixpkgs 模块
+  #     由 modules/common/nixos-upstream.nix 统一 import，gitea 也用它）；
+  #   · forge 全部关着（github / gitea / gitlab 都不 enable）：接下来接公司
+  #     GitLab，到时候开 gitlab.* 并改 domain，再补 gitlab 那几个 secret 的
+  #     generator 声明（写法同本文件上面的 nixbot-github）。
+  #
+  # 接 forge 前先确认 cgroup 那层：这台机是 cgroup v1（/sys/fs/cgroup 下是
+  # memory/cpu 等 controller 目录，没有 cgroup.controllers），而 nixbot 用
+  # `Delegate = memory` + 往 leaf 写 memory.max 限制每个 evaluation 的内存
+  # （nixosModules/nixbot.nix 的 serviceConfig）。v1 下 delegate 单个 controller
+  # 拿不到预期效果，第一次跑 evaluation 时看一下 journal 再调。
+  flake.sysModules.nixbot = {
+    imports = [ self.inputs.nixbot.nixosModules.nixbot ];
+
+    services.nixbot = {
+      enable = true;
+
+      # 没接 forge 时 domain 只进 baseUrl（OAuth redirect、webhook URL 都还不会
+      # 用到）；浏览器的 same_origin 校验看的是 Sec-Fetch-Site / Origin，所以用
+      # IP 或别的主机名打开 UI 也能用。devbox 的 /etc/hosts 里有
+      # `127.0.0.1 devbox`，接 GitLab 时改成它对外的那个 URL。
+      domain = "devbox";
+      port = 8010;
+
+      # 不用模块自带的 nginx vhost：这台没有 ACME、也没有别的 vhost 要和它
+      # 共用 80/443（nginx.enable 默认是 true）。关掉后 socket unit 直接
+      # ListenStream = 8010，baseUrl 退化成 http://devbox:8010/。
+      nginx.enable = false;
+      useHTTPS = false;
+
+      # 本机能编 x86_64-linux；aarch64-darwin 派给 work-macbook（见
+      # modules/system/nix-builders.nix 的 flake.sysModules.nix-builders-client-work）。
+      # 刻意不写 aarch64-linux：devbox 没有这个架构的 builder，列进来只会让那些
+      # job 报 platform mismatch（要的话先在 nix.buildMachines 里加一台）。
+      buildSystems = [
+        "x86_64-linux"
+        "aarch64-darwin"
+      ];
+
+      # 56 核 / 109G 内存，但这台是日常开发机：不要把并发放满，否则 cargo /
+      # pnpm 那些构建会把交互一起拖慢。
+      buildConcurrency = 8;
+      evalWorkerCount = 4;
+      evalMaxMemorySize = 4096;
+
+      # admins 留空：还没有登录来源（OAuth 一个都没接），控制类操作本来也
+      # 没人能用。接 GitLab 时按 provider 写，例如 "gitlab:<用户名>"。
+    };
+  };
 }
