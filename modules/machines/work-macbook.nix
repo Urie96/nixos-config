@@ -106,7 +106,7 @@
       my.mainUser.name = "bytedance";
       system.defaults.NSGlobalDomain."com.apple.swipescrolldirection" = true;
       users.users.bytedance.openssh.authorizedKeys.keys = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMWZOsC6Mx+q9rNcK/EvY5/WIJ86BDJkd/V5i+6F3qZb yangrui.0@bytedance.com"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEtYG57OfT8sVAQxPbWFZeXbMavOSj2utahzrET3om6s yangrui.0@bytedance.com"
       ];
 
       launchd.user.agents.confetti = {
