@@ -235,23 +235,18 @@ in
             "big-parallel"
             "benchmark"
           ];
-          # 主机公钥：null = 不在这里钉，让 ssh 去查 known_hosts。
+          # 主机公钥：钉死（`base64 -w0` 自 `ssh-keyscan -p 2222 -t ed25519
+          # work-macbook` 输出的 `ssh-ed25519 AAAA...` 那一行）。
           #
-          # 必须能查到：nix 的 ssh-ng 走外部 ssh 客户端，没拿到 host key 就直接报
-          # `Host key verification failed.`（没有 accept-new 那层容错），而且
-          # daemon 以 root 跑，查的是 root 的 ~/.ssh/known_hosts 和
-          # /etc/ssh/ssh_known_hosts。二选一：
+          # 为什么不留给 known_hosts：nix 的 ssh-ng 走外部 ssh 客户端，没有
+          # accept-new 那层容错，查不到就直接 `Host key verification failed.`；
+          # 而 daemon 以 root 跑，查的是 root 的 ~/.ssh/known_hosts 和
+          # /etc/ssh/ssh_known_hosts（主用户那份不算）。写在这里就和 IP、和手工
+          # 步骤都无关，declare 一次就够。
           #
-          # 1) 钉在这里（推荐，声明式、不碰 /etc）：在 Mac 或 devbox 上取
-          #      ssh-keyscan -p 2222 -t ed25519 work-macbook | cut -d' ' -f2- | tr -d '\n' | base64 -w0
-          #    把输出（host key 是这台机自己的 ed25519 key，与端口无关）填到
-          #    下面。
-          # 2) 写进 devbox 的 /etc/ssh/ssh_known_hosts（非 22 端口要用
-          #    `[work-macbook]:2222` 这种写法）：
-          #      ssh-keyscan -p 2222 -t ed25519 work-macbook \
-          #        | sudo tee -a /etc/ssh/ssh_known_hosts
-          #    （system-manager 没声明的 /etc 文件不会被覆盖，换 IP 也不用重新部署）
-          publicHostKey = null;
+          # 指纹（ED25519）：SHA256:qcUPhrTh7qOKMj5EduQHHVo8zXAZtRet4wcqoIH3N50
+          # 换机器 / 重装系统后要更新这一行。
+          publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUgwK1dVNzg1TnRHalU4WDA4V3p3TENFemk1QXluOUhkYVJzRFFIYlFDRmM=";
         }
       ];
     };
