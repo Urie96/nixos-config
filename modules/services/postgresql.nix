@@ -1,4 +1,3 @@
-{ self, ... }:
 {
   flake.nixosModules.postgresql =
     # glibc 升级（nixpkgs 更新）后，libc collation 的版本号会变，而 pg_database.datcollversion
@@ -24,8 +23,4 @@
       services.postgresqlBackup.enable = true;
       services.postgresqlBackup.backupAll = true;
     };
-
-  flake.sysModules.postgresql = {
-    imports = [ "${self.inputs.nixpkgs.outPath}/nixos/modules/services/databases/postgresql.nix" ];
-  };
 }

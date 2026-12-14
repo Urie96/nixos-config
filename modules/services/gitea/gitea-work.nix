@@ -1,10 +1,6 @@
-{ self, ... }:
 {
-  flake.sysModules.gitea-work = { config, pkgs, ... }: {
-    imports = with self.sysModules; [
-      gitea
-    ];
-
+  flake.sysModules.gitea-work = {
+    # gitea 的 nixpkgs 模块由 devbox 统一 import（modules/common/nixos-upstream.nix）。
     services.gitea = {
       enable = true;
       settings = {

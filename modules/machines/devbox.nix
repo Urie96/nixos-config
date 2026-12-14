@@ -20,6 +20,10 @@
       legacyPackages.systemConfigs.devbox = mkSystemManagerConfig {
         modules =
           (with self.sysModules; [
+            # nixpkgs 的 NixOS 模块（gitea / gitea-runner / harmonia / postgresql /
+            # mysql）只在 modules/common/nixos-upstream.nix 里 import 一次，这里挂给
+            # 本机；下面各服务模块只写自己的配置，不再各自 import 上游模块。
+            nixos-upstream
             full
             sops
             work

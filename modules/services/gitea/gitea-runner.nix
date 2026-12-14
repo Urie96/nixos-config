@@ -1,27 +1,4 @@
-{ self, ... }:
 {
-  flake.sysModules.gitea-runner =
-    {
-      pkgs,
-      config,
-      lib,
-      ...
-    }:
-    {
-      imports = [
-        "${self.inputs.nixpkgs.outPath}/nixos/modules/services/continuous-integration/gitea-actions-runner.nix"
-      ];
-
-      # 上游模块无条件读取 config.virtualisation.{docker,podman}.enable（即使注册的
-      # 全是 host 标签），system-manager 没有这两个 option，这里声明空壳保持默认 false。
-      # host 模式用不到容器运行时。
-      options.virtualisation = {
-        docker.enable = lib.mkEnableOption "docker (placeholder needed by the gitea-actions-runner module)";
-        podman.enable = lib.mkEnableOption "podman (placeholder needed by the gitea-actions-runner module)";
-      };
-
-    };
-
   # nix-darwin 没有 systemd，也没有 nixpkgs 的 gitea-actions-runner 模块，
   # 这里按 https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/services/continuous-integration/gitea-actions-runner.nix
   # 的语义移植一份 host-only 实现：
