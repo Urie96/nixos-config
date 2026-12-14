@@ -19,6 +19,13 @@
         disable-awdl
         work
         gitea-runner-work
+        # 这台机（原生 aarch64-darwin，公司内网）是 devbox 的远端 builder：
+        # 往 root 的 authorized_keys 里加一条 restrict + `nix-daemon --stdio`
+        # 的 key（就是 nix-builders-client-work 那套 `nix-builder-ssh` 生成器的公钥）。
+        # devbox 侧的 nix.buildMachines 见 modules/system/nix-builders.nix
+        # 的 flake.sysModules.nix-builders-client-work（hostName 是 /etc/hosts 里的
+        # `work-macbook`，本文件不管地址）。
+        nix-builders-builder-work
         # 拉取式自动部署：这台不在局域网里，nixbot 推不进来，改成定时拉
         # cache.lubui.com 上的 desired-state 清单、比较、拉闭包并激活。
         pull-deploy
@@ -32,6 +39,37 @@
       ];
 
       nix.linux-builder.enable = true;
+
+      # 公司网络不放 22 端口的入站（devbox 连不到这台机的 22），所以额外起一个
+      # 我们自己能声明的 sshd，只监听 2222。2222 是全仓库的约定值：devbox 的
+      # nix.buildMachines（modules/system/nix-builders.nix）用的是 URI 里的
+      # 端口，你自己 SSH 用的 `Host work-macbook`（modules/features/ssh/ssh.nix）
+      # 是另一个副本，两边不共享常量，改的时候三处一起改。
+      #
+      # 为什么不改苹果自带那个：端口写死在
+      # /System/Library/LaunchDaemons/ssh.plist 的 SockServiceName 里（系统卷 SIP
+      # 保护，改不了），而且它是 launchd 传 socket 的 inetd 模式（`sshd -i`），
+      # sshd_config 里的 `Port` 对它也不生效。
+      #
+      # 这里起的是一个普通的 `sshd -D -p 2222`：配置还是 /etc/ssh/sshd_config
+      # （主机 key、nix-darwin 的 AuthorizedKeysCommand drop-in 全都照旧），所以
+      # builder key（nix-builders-builder-work）和 nixbot 部署 key 都能直接用；
+      # 22 那边保持原样（家里/别的网络还能连）。
+      launchd.daemons.sshd-work.serviceConfig = {
+        ProgramArguments = [
+          "/usr/sbin/sshd"
+          "-D"
+          "-p"
+          "2222"
+          # 默认 PidFile 是 /var/run/sshd.pid，和苹果那个分开，避免互相覆盖。
+          "-o"
+          "PidFile=/var/run/sshd-work.pid"
+        ];
+        KeepAlive = true;
+        RunAtLoad = true;
+        StandardErrorPath = "/var/log/sshd-work.log";
+        StandardOutPath = "/var/log/sshd-work.log";
+      };
 
       pullDeploy = {
         enable = true;
@@ -68,7 +106,7 @@
       my.mainUser.name = "bytedance";
       system.defaults.NSGlobalDomain."com.apple.swipescrolldirection" = true;
       users.users.bytedance.openssh.authorizedKeys.keys = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMWZOsC6Mx+q9rNcK/EvY5/WIJ86BDJkd/V5i+6F3qZb yangrui.0@bytedance.com"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEtYG57OfT8sVAQxPbWFZeXbMavOSj2utahzrET3om6s yangrui.0@bytedance.com"
       ];
 
       launchd.user.agents.confetti = {

@@ -1,5 +1,4 @@
 # gitea 查看镜像github仓库的token：sudo cat /var/lib/gitea/repositories/urie/nixos-config.git/config
-{ self, ... }:
 {
   flake.nixosModules.gitea =
     {
@@ -146,24 +145,4 @@
       };
 
     };
-
-  flake.sysModules.gitea = { lib, ... }: {
-    imports = [
-      "${self.inputs.nixpkgs.outPath}/nixos/modules/services/misc/gitea.nix"
-      self.sysModules.postgresql
-    ];
-
-    # system-manager 没有 mysql 模块，这里只声明一个空壳 option。
-    # 真要用 mysql 得换成导入 nixpkgs 的 mysql 模块。
-    options.services.mysql = lib.mkOption {
-      type = lib.types.attrs;
-      default = { };
-      description = ''
-        system-manager 上的占位 option：gitea 模块无条件往 services.mysql 写定义，
-        没有这个声明就没法求值。不要在 devbox 上依赖它做任何事。
-      '';
-    };
-
-  };
-
 }

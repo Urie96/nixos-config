@@ -45,8 +45,8 @@ let
       };
 
       # nix-darwin 里 users.users.root 只有在本模块给出 uid/gid 时才不会被当成
-      # 需要 sysadminctl 创建的新账号（mac-mini 已经由 nix-builders-builder 定义过，
-      # 这里给同样的值只是让本模块可以单独复用）。
+      # 需要 sysadminctl 创建的新账号（mac-mini 已经由 nix-builders-builder-home
+      # 定义过，这里给同样的值只是让本模块可以单独复用）。
       #
       users.users.root =
         lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {

@@ -83,9 +83,7 @@ in
     {
       # giteaRunnerTokenWork 是生成端声明（本文件 let 里，work-macbook 也 import
       # 同一份）；devbox 的假机器会把这里声明的 generators 搬进 clan。
-      imports = with self.sysModules; [
-        gitea-runner
-      ] ++ [ giteaRunnerTokenWork ];
+      imports = [ giteaRunnerTokenWork ];
 
       # sops.secrets 由 modules/machines/devbox/default.nix 的 helper 声明。
       # var 文件内容就是 token，注册要的是 env 文件，所以用模板拼。

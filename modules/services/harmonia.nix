@@ -44,12 +44,10 @@
         };
       };
     };
+
   flake.sysModules.harmonia =
     { config, ... }:
     {
-      # system-manager 没有 harmonia 模块，直接用 nixpkgs 的 NixOS 模块。
-      imports = [ "${self.inputs.nixpkgs.outPath}/nixos/modules/services/networking/harmonia.nix" ];
-
       # 生成端：和 NixOS 上的 clan 写法一样，写在消费它的模块里。
       # devbox 的假机器会把这段声明搬进 clan（见 modules/machines/devbox/default.nix）。
       # 内容是 `<key-name>:<base64-secret>`，对应公钥 `devbox-1:…`；harmonia 用它给

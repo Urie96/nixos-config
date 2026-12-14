@@ -20,11 +20,15 @@
       legacyPackages.systemConfigs.devbox = mkSystemManagerConfig {
         modules =
           (with self.sysModules; [
+            # nixpkgs 的 NixOS 模块（gitea / gitea-runner / harmonia / postgresql /
+            # mysql）只在 modules/common/nixos-upstream.nix 里 import 一次，这里挂给
+            # 本机；下面各服务模块只写自己的配置，不再各自 import 上游模块。
+            nixos-upstream
             full
             sops
             work
             gitea-work
-            # 下面四个是 devbox 的服务；每个 secret 的 generator 就写在对应服务
+            # 下面这些是 devbox 的服务；每个 secret 的 generator 就写在对应服务
             # 模块里（harmonia → nix-sign，niks3-work → niks3，
             # gitea-runner-work → gitea token，nix-access-token → github token），
             # 上面那台假机器会把它们搬进 clan（见 modules/features/clan-vars.nix）。
@@ -32,6 +36,12 @@
             gitea-runner-work
             niks3-work
             nix-access-token
+            # nixbot：本机自建 CI（目前只起服务，forge 还没接，见
+            # modules/services/nixbot/default.nix 的 flake.sysModules.nixbot）。
+            nixbot
+            # 远端 builder：aarch64-darwin 派给 work-macbook（nix-builder-ssh 那把
+            # 共享 key 也在这里声明，所以假机器会把它算进 devbox 的 vars）。
+            nix-builders-client-work
             # 定时从 cache.lubui.com 拉 desired-state 清单并切换（见下面 pullDeploy）
             pull-deploy
           ])
@@ -153,6 +163,22 @@
                     https_proxy = proxy;
                     no_proxy = no_proxy;
                   };
+
+                  # 远程 builder（/etc/nix/machines → work-macbook:2222）是 nix-daemon
+                  # 自己去连的：nix 2.36 的 ssh-ng 直接 exec `ssh`。
+                  #
+                  # system-manager 会把每个 unit 的 PATH 换成自己的 defaultPath
+                  # （coreutils/findutils/gnugrep/gnused/systemd-minimal，见
+                  # system-manager 的 nix/modules/systemd.nix），里面没有 openssh，
+                  # 于是 aarch64-darwin 的构建报：
+                  #
+                  #   cannot build on 'ssh-ng://root@work-macbook:2222':
+                  #     could not start program "ssh"
+                  #   Failed to find a machine for remote build!  (platform mismatch)
+                  #
+                  # 注意 PATH 被覆盖后连 Debian 的 /usr/bin/ssh 也看不到，所以必须
+                  # 显式加进这个 unit 的 path（不能靠宿主装 openssh-client）。
+                  path = [ pkgs.openssh ];
                 };
               }
             )

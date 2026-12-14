@@ -3,9 +3,10 @@
 # 直接用 niks3 仓库自带的 NixOS module（flake input `niks3`，来自
 # https://github.com/Mic92/niks3 ），在 system-manager 上评估/运行需要补三处：
 #
-#   1. ../system/_nixos-compat.nix —— system-manager 没有 system.stateVersion；
-#   2. services.postgresql 的 nixpkgs module —— niks3 默认 database.createLocally = true，
-#      会往 services.postgresql 里写 ensureDatabases / ensureUsers；
+#   1. ../common/system-manager.nix —— system-manager 没有 system.stateVersion；
+#   2. services.postgresql 的 nixpkgs module（在 ../common/nixos-upstream.nix 里
+#      统一 import）—— niks3 默认 database.createLocally = true，会往
+#      services.postgresql 里写 ensureDatabases / ensureUsers；
 #   3. socket 的 wantedBy —— 上游只挂 sockets.target，而 system-manager 只把
 #      multi-user.target / timers.target 映射到 system-manager.target
 #      （见 system-manager/nix/modules/systemd.nix 的 substituteTarget）。
@@ -19,7 +20,6 @@
     }:
     {
       imports = [
-        self.sysModules.postgresql
         self.inputs.niks3.nixosModules.niks3
         self.inputs.niks3.nixosModules.niks3-auto-upload
       ];
