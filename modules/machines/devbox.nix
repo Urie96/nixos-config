@@ -163,6 +163,22 @@
                     https_proxy = proxy;
                     no_proxy = no_proxy;
                   };
+
+                  # 远程 builder（/etc/nix/machines → work-macbook:2222）是 nix-daemon
+                  # 自己去连的：nix 2.36 的 ssh-ng 直接 exec `ssh`。
+                  #
+                  # system-manager 会把每个 unit 的 PATH 换成自己的 defaultPath
+                  # （coreutils/findutils/gnugrep/gnused/systemd-minimal，见
+                  # system-manager 的 nix/modules/systemd.nix），里面没有 openssh，
+                  # 于是 aarch64-darwin 的构建报：
+                  #
+                  #   cannot build on 'ssh-ng://root@work-macbook:2222':
+                  #     could not start program "ssh"
+                  #   Failed to find a machine for remote build!  (platform mismatch)
+                  #
+                  # 注意 PATH 被覆盖后连 Debian 的 /usr/bin/ssh 也看不到，所以必须
+                  # 显式加进这个 unit 的 path（不能靠宿主装 openssh-client）。
+                  path = [ pkgs.openssh ];
                 };
               }
             )
