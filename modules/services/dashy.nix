@@ -205,7 +205,6 @@
                 (ifEnabled (config.services.nginx.virtualHosts ? "interval.lubui.com") {
                   title = "Interval";
                   description = "间隔计时器";
-                  # 这个页面（gist 里的单文件）没有 favicon，借用 lucide 的图标
                   icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/pvy-timer.svg";
                   url = "https://interval.lubui.com:8443";
                 })
@@ -305,7 +304,7 @@
                 (ifEnabled config.services.authelia.instances.main.enable {
                   title = "Authelia";
                   description = "单点登录门户";
-                  icon = "https://auth.lubui.com:8443/favicon.ico";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/authelia.svg";
                   url = "https://auth.lubui.com:8443";
                 })
               ];

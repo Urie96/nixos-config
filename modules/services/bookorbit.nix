@@ -98,10 +98,16 @@
             # NATIVE_REDIRECT_URI 的默认值。不用 App 可以删掉这一行。
             "bookorbit://oauth2-callback"
           ];
-          # 不能写 openid（authelia 会直接报配置错误）。groups 是管理页
-          # 「Group Mappings」的前提：没有这个 scope，userinfo 里就没有
-          # groups claim，组映射永远匹配不到东西。
+          # openid 必须列在这里：authelia 只放行「客户端 scopes 里声明过的」，
+          # 请求里带了没声明的 scope 会直接拒：
+          #   The OAuth 2.0 Client is not allowed to request scope 'openid'
+          # （配置校验里那条「scopes 不许有 openid」只针对 client_credentials
+          # 授权模式，authorization_code 的客户端就是要写，memos/immich 同样。）
+          #
+          # groups 是管理页「Group Mappings」的前提：不请求这个 scope，
+          # userinfo 里就没有 groups claim，组映射永远匹配不到东西。
           scopes = [
+            "openid"
             "profile"
             "email"
             "groups"
