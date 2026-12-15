@@ -1,60 +1,59 @@
 { lib, self, ... }:
 let
 
-  work-common =
-    {
-      environment.variables = {
-        WORK = "1";
+  work-common = {
+    environment.variables = {
+      WORK = "1";
+    };
+
+    # 个人身份是 modules/features/git.nix 里的 mkDefault，这里直接覆盖成公司身份
+    # （原来是 wrappers.git.settings.user）。`hm` 是 home-manager 当前主用户配置的别名。
+    hm = {
+      programs.git.settings.user = {
+        name = "yangrui.0";
+        email = "yangrui.0@bytedance.com";
       };
 
-      # 个人身份是 modules/features/git.nix 里的 mkDefault，这里直接覆盖成公司身份
-      # （原来是 wrappers.git.settings.user）。`hm` 是 home-manager 当前主用户配置的别名。
-      hm = {
-        programs.git.settings.user = {
-          name = "yangrui.0";
-          email = "yangrui.0@bytedance.com";
+      # pi 是 home-manager 模块（modules/features/pi/default.nix），覆盖点在
+      # hm.programs.pi-coding-agent。
+      programs.pi-coding-agent = {
+        settings = {
+          # scene 是「按机器用途覆盖 pi 默认值」的地方，modules/features/pi
+          # 里那套 deepseek/deepseek-flash 是通用默认，这里用 mkForce 让 work 场景赢。
+          defaultModel = lib.mkForce "ep-20261120164206-s7lsp";
+          defaultProvider = lib.mkForce "ark";
+          enabledModels = [ "ark/*" ];
         };
-
-        # pi 是 home-manager 模块（modules/features/pi/default.nix），覆盖点在
-        # hm.programs.pi-coding-agent。
-        programs.pi-coding-agent = {
-          settings = {
-            # scene 是「按机器用途覆盖 pi 默认值」的地方，modules/features/pi
-            # 里那套 deepseek/deepseek-flash 是通用默认，这里用 mkForce 让 work 场景赢。
-            defaultModel = lib.mkForce "ep-20261120164206-s7lsp";
-            defaultProvider = lib.mkForce "ark";
-            enabledModels = [ "ark/*" ];
-          };
-          models.providers.ark = {
-            api = "openai-responses";
-            apiKey = "$ARK_API_KEY";
-            baseUrl = "https://ark-cn-beijing.bytedance.net/api/v3";
-            models = [
-              {
-                id = "ep-20261120164206-s7lsp";
-                name = "deepseek-flash";
-                contextWindow = 1000000;
-                input = [
-                  "text"
-                  "image"
-                ];
-                reasoning = true;
-              }
-              {
-                contextWindow = 1000000;
-                name = "gpt-6.2-sol";
-                id = "ep-20261120145837-mv2p5";
-                input = [
-                  "text"
-                  "image"
-                ];
-                reasoning = true;
-              }
-            ];
-          };
+        models.providers.ark = {
+          api = "openai-responses";
+          apiKey = "$ARK_API_KEY";
+          baseUrl = "https://ark-cn-beijing.bytedance.net/api/v3";
+          models = [
+            {
+              id = "ep-20261120164206-s7lsp";
+              name = "deepseek-flash";
+              contextWindow = 1000000;
+              input = [
+                "text"
+                "image"
+              ];
+              reasoning = true;
+            }
+            {
+              contextWindow = 1000000;
+              name = "gpt-6.2-sol";
+              id = "ep-20261120145837-mv2p5";
+              input = [
+                "text"
+                "image"
+              ];
+              reasoning = true;
+            }
+          ];
         };
       };
     };
+  };
 
   # ── work-macbook 把自己的 IP 上报给 devbox ────────────────────────────────
   #
@@ -84,27 +83,21 @@ let
   #     （devbox 的 sshd 是宿主 Debian 管的，不在 system-manager 里），那一行是：
   #
   #       restrict,command="/usr/bin/sudo -n /run/current-system/sw/bin/set-work-macbook-ip $SSH_CLIENT" \
-  #         ssh-ed25519 AAAA…<vars/shared/work-macbook-ip-push/pub/value> work-macbook-ip-push
+  #         ssh-ed25519 AAAA…<vars/per-machine/work-macbook/work-macbook-ip-push/pub/value> work-macbook-ip-push
   #
   #     为什么把 `$SSH_CLIENT` 当参数传：sshd 用 `sh -c "<forced command>"` 执行，
   #     所以由 sshd 展开（客户端改不了）；而 `sudo` 会清环境变量，脚本里直接读
   #     SSH_CLIENT 是拿不到的。
   #
-  # 两个 class 各 import 一次（clan 要求 share = true 的 generator 元数据完全一致）。
-  # 公钥 secret = false / deploy = false：不需要落盘，注册 authorized_keys 时直接
-  # 读 vars/shared/<名字>/pub/value。
+  # 这把 key 只有 work-macbook 用（私钥只投到这台 Mac），所以是 per-machine var：
+  # `vars/per-machine/work-macbook/<名字>/`，recipient 也只有这台机 + admin，
+  # devbox 拿不到私钥。
   ipPushKeyName = "work-macbook-ip-push";
-
-  # devbox 的地址写死：它是公司里固定 10.37.107.28 的开发机（gitea 的 ROOT_URL
-  # 也是这个 IP）。会变的是 Mac 那端。
-  ipPushDevboxHost = "10.37.107.28";
-  ipPushDevboxUser = "yangrui.0";
 
   ipPushGenerator =
     { pkgs, ... }:
     {
       clan.core.vars.generators.${ipPushKeyName} = {
-        share = true;
         files.key = { };
         files.pub.secret = false;
         files.pub.deploy = false;
@@ -131,7 +124,8 @@ in
 
       # 私钥由 clan vars 生成、sops 投到 /run/secrets（darwin 上也是这个路径），
       # 属主 root，下面的系统级 launchd daemon 正好以 root 跑，直接 -i 读它。
-      sops.secrets."vars/shared/${ipPushKeyName}/key".owner = "root";
+      # 这是 per-machine var（只有这台机是 recipient），路径直接从 generator 里取，
+      # 不手写 `vars/per-machine/<机器>/…`。
 
       launchd.daemons.work-macbook-ip-push.serviceConfig = {
         # 不传远端命令：authorized_keys 里那条是强制命令，客户端给什么都会被它替换，
@@ -140,7 +134,7 @@ in
         ProgramArguments = [
           "/usr/bin/ssh"
           "-i"
-          config.sops.secrets."vars/shared/${ipPushKeyName}/key".path
+          config.clan.core.vars.generators.${ipPushKeyName}.files.key.path
           "-o"
           "IdentitiesOnly=yes"
           "-o"
@@ -154,7 +148,7 @@ in
           "UserKnownHostsFile=/var/root/.ssh/known_hosts"
           "-o"
           "LogLevel=ERROR"
-          "${ipPushDevboxUser}@${ipPushDevboxHost}"
+          "root@10.37.107.28"
         ];
         StartInterval = 300;
         RunAtLoad = true;
@@ -164,13 +158,28 @@ in
     };
 
   flake.sysModules.work =
-    { pkgs, ... }:
+    {
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      # 非 secret 的 var：明文在仓库里，可以直接读。还没 generate 时跳过，别把 eval 打挂。
+      pubFile = "${self}/vars/per-machine/work-macbook/${ipPushKeyName}/pub/value";
+      pubExists = builtins.pathExists pubFile;
+      pubKey = lib.optionalString pubExists (lib.trim (builtins.readFile pubFile));
+    in
     {
       imports = [
         self.sysModules.codex
         work-common
-        ipPushGenerator
       ];
+
+      # 那把 key 的公钥（非 secret，明文在仓库里）：声明式落到
+      # /etc/ssh/authorized_keys.d/root，并限制成只能跑一个强制命令。
+      users.users.root.openssh.authorizedKeys.keys = lib.optional pubExists (
+        "restrict,command=\"/run/current-system/sw/bin/set-work-macbook-ip\" " + pubKey
+      );
 
       # 装进 /run/current-system/sw/bin（system-manager 的 profile），路径因此在
       # authorized_keys 里可以写死，activation 换代也不会失效。
@@ -179,12 +188,12 @@ in
           #!${pkgs.runtimeShell}
           set -eu
 
-          # 参数是 authorized_keys 里那条强制命令展开的 $SSH_CLIENT
-          # （"<ip> <port> <server-port>"）：sshd 自己设的，客户端改不了。
-          ip=''${1%% *}
+          # sshd 给每个会话都设 SSH_CLIENT（"<ip> <port> <server-port>"），客户端
+          # 改不了；这里以 root 执行、中间没有 sudo 清环境，所以直接读得到。
+          ip=''${SSH_CLIENT%% *}
           case "$ip" in
             "" | *[!0-9.]*)
-              echo "set-work-macbook-ip: unexpected peer: ''${1:-<unset>}" >&2
+              echo "set-work-macbook-ip: unexpected SSH_CLIENT: ''${SSH_CLIENT:-<unset>}" >&2
               exit 1
               ;;
           esac
