@@ -163,9 +163,10 @@ in
     {
       imports = [ homeModule ];
 
-      home.packages = [
+      home.packages = with pkgs; [
         nur.obscura
-        pkgs.agent-browser
+        agent-browser
+        lark-cli
       ];
 
       programs.pi-coding-agent = {
@@ -232,9 +233,11 @@ in
             "grilling"
             "context7-cli"
             "ui-ux-pro-max"
+            "skill-creator"
           ] (name: "${nur.skills.${name}}/skills/${name}")
           // {
             agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
+            lark-cli = nur.skills.lark-cli.override { lark-cli = pkgs.lark-cli; };
           };
 
         mcp.mcpServers.obscura = {
