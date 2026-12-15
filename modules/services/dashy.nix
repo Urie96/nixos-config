@@ -92,7 +92,7 @@
                   description = "媒体服务器";
                   # jellyfin 的 web 图标是带 hash 的文件名（/web/touchicon.<hash>.png），
                   # 每次升级都会变，只能用 CDN 上的固定图标。
-                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/jellyfin.png";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/jellyfin.svg";
                   url = "https://jellyfin.lubui.com:8443";
                 })
                 (ifEnabled config.services.navidrome.enable {
@@ -123,7 +123,7 @@
                 (ifEnabled config.services.audiobookshelf.enable {
                   title = "Audiobookshelf";
                   description = "有声书与播客";
-                  icon = "https://audiobook.lubui.com:8443/favicon.ico";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/audiobookshelf.svg";
                   url = "https://audiobook.lubui.com:8443";
                 })
                 (ifEnabled config.services.calibre-web.enable {
@@ -135,7 +135,7 @@
                 (ifEnabled config.services.bookorbit.enable {
                   title = "BookOrbit";
                   description = "电子书 / PDF / 漫画 / 有声书库";
-                  icon = "https://bookorbit.lubui.com:8443/pwa-icon-source.svg";
+                  icon = "https://cdn.jsdelivr.net/gh/bookorbit/bookorbit/docs/images/bookorbit-icon.png";
                   url = "https://bookorbit.lubui.com:8443";
                 })
                 (ifEnabled (config.systemd.services ? ownfoil) {
@@ -160,7 +160,7 @@
                 })
                 (ifEnabled (config.systemd.services ? yt-dlp-web-ui) {
                   description = "yt-dlp 下载队列与订阅";
-                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/youtube.png";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/youtube.svg";
                   title = "yt-dlp Web UI";
                   url = "https://ytdlp.lubui.com:8443";
                 })
@@ -181,7 +181,7 @@
                 (ifEnabled config.services.paperless.enable {
                   title = "Paperless-ngx";
                   description = "文档扫描归档";
-                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/paperless-ngx.png";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/paperless-ngx.svg";
                   url = "https://paperless.lubui.com:8443";
                 })
                 (always {
@@ -206,7 +206,7 @@
                   title = "Interval";
                   description = "间隔计时器";
                   # 这个页面（gist 里的单文件）没有 favicon，借用 lucide 的图标
-                  icon = "https://cdn.jsdelivr.net/npm/lucide-static/icons/timer.svg";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/pvy-timer.svg";
                   url = "https://interval.lubui.com:8443";
                 })
 
@@ -249,12 +249,6 @@
                   icon = "https://umami.lubui.com:8443/apple-touch-icon.png";
                   url = "https://umami.lubui.com:8443";
                 })
-                (ifEnabled config.services.searx.enable {
-                  title = "SearXNG";
-                  description = "元搜索引擎";
-                  icon = "https://search.lubui.com:8443/static/themes/simple/img/favicon.png";
-                  url = "https://search.lubui.com:8443";
-                })
 
                 # —— 网络与代理 ——
                 (ifEnabled config.services.sing-box.enable {
@@ -273,7 +267,7 @@
                 # —— 账号与监控 ——
                 (ifEnabled config.services.vaultwarden.enable {
                   description = "密码管理";
-                  icon = "https://pw.lubui.com:8443/images/safari-pinned-tab.svg";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/bitwarden.svg";
                   title = "Vaultwarden";
                   url = "https://pw.lubui.com:8443";
                 })
@@ -286,7 +280,7 @@
                 (ifEnabled config.services.ntfy-sh.enable {
                   title = "ntfy";
                   description = "手机与浏览器推送";
-                  icon = "https://ntfy.lubui.com:8443/static/images/favicon.ico";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/ntfy.svg";
                   url = "https://ntfy.lubui.com:8443";
                 })
                 (ifEnabled config.services.uptime-kuma.enable {
@@ -299,13 +293,13 @@
                   title = "Grafana";
                   description = "指标监控面板";
                   # 站点在 authelia 后面，未登录时 favicon 会被重定向走
-                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/grafana.png";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/grafana.svg";
                   url = "https://grafana.lubui.com:8443";
                 })
                 (ifEnabled config.services.lldap.enable {
                   title = "LLDAP";
                   description = "统一账号目录";
-                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/lldap.png";
+                  icon = "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/lldap-dark.svg";
                   url = "https://lldap.lubui.com:8443";
                 })
                 (ifEnabled config.services.authelia.instances.main.enable {
