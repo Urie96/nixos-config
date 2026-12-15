@@ -42,6 +42,9 @@
             # 远端 builder：aarch64-darwin 派给 work-macbook（nix-builder-ssh 那把
             # 共享 key 也在这里声明，所以假机器会把它算进 devbox 的 vars）。
             nix-builders-client-work
+            # 接 work-macbook 的 IP 上报（脚本 set-work-macbook-ip，强制命令强制
+            # 只能跑它；见 modules/features/work-macbook-ip-push.nix）。
+            work-macbook-ip-push
             # 定时从 cache.lubui.com 拉 desired-state 清单并切换（见下面 pullDeploy）
             pull-deploy
           ])
