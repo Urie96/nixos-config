@@ -1,0 +1,142 @@
+{
+  "aria2": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/ariang.png",
+    "hash": "sha256-zP/GpWdLxy92KRy7Bk99b01//vrTERCeddQg4e7tHiM="
+  },
+  "audiobookshelf": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/audiobookshelf.svg",
+    "hash": "sha256-SKU5wme4jjiY+OEn2s7wTmYlpemfjTNMOSqKplZoqOg="
+  },
+  "authelia": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/authelia.svg",
+    "hash": "sha256-ppiTgrwKhiUkRFy040e9SAvMBAXBvMVkLkO2sjAADVE="
+  },
+  "bookorbit": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/bookorbit.png",
+    "hash": "sha256-6fAvO6I+1waeg1wwf8RrPe6KG1ShpAwCIXlEj3xosq0="
+  },
+  "calibre-web": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/calibre-web.svg",
+    "hash": "sha256-Ve/aG9bqHTJkRM549mq+Ke9z7AAp68xmnsknevyavmw="
+  },
+  "code-notes": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/obsidian.svg",
+    "hash": "sha256-jdGFVDA1fFzm9253IrX2topxKtmNK+W+a6d2Fr/Gl1Q="
+  },
+  "esphome": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/esphome.svg",
+    "hash": "sha256-/HkTZbv65Fo/FWyUf0LlhwVoTPrfc8/7zcLCSUGByLA="
+  },
+  "freshrss": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/freshrss.svg",
+    "hash": "sha256-yf7Rq2+eJxU44EH/P3ARe/Ac7JwWIjlTT7antr+hwrU="
+  },
+  "gitea": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/gitea.svg",
+    "hash": "sha256-bi2guPvU4O7HeHFPUAk2HrCjOZZ+BtJl89fQ1QQY18c="
+  },
+  "grafana": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/grafana.svg",
+    "hash": "sha256-jzKJcHPuk1lKsjOUgu8hyjdnBEBV2oniuvkGbSVZLfc="
+  },
+  "hackbook": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/hacker-news.svg",
+    "hash": "sha256-T3xK2eGEBJfBpE4LB8s0s3Eq5M8iVwWtOdjQT4sZo1M="
+  },
+  "home-assistant": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/home-assistant.svg",
+    "hash": "sha256-FGs2a4wJUCdCAlxLyk4Cno5KGyd9uDfVmiO5OUDr4OA="
+  },
+  "immich": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/immich.svg",
+    "hash": "sha256-pdSkOJnmP/x+lyRgNPf2PN/cQQqoA8VxPVRSkGAcTYk="
+  },
+  "interval": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/pvy-timer.svg",
+    "hash": "sha256-yilAQ1Cr9MWXGs5ZxbAwZvvbwa1dGUfvpGSeDR2+J+c="
+  },
+  "jellyfin": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/jellyfin.svg",
+    "hash": "sha256-f1PPCD27MRnsjFrL2AScUDMidhfkYVQPcFkawQkSQwY="
+  },
+  "lldap": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/lldap-dark.svg",
+    "hash": "sha256-cV++VMNgpfquQf/6YqjRSriP/p32Ptym0iLQf5NDeVc="
+  },
+  "love-yue": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/lovable.svg",
+    "hash": "sha256-8QHE/qhIid63bOB1NUsMi0gviRkr34c/7GILAx5NT2E="
+  },
+  "memos": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/memos.svg",
+    "hash": "sha256-bfxTo+w1OJyDd9xZP/g9jUZqpTmtEQJ6Pq8LGZEhP1g="
+  },
+  "music-assistant": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/music-assistant.svg",
+    "hash": "sha256-Q2A7xPBg88m/RqImohKbMqNZV6/tRgs/7k8IREXUQAM="
+  },
+  "music-tag-web": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/musicbrainz.svg",
+    "hash": "sha256-6CB9CbehBuOOO0+QoLW96zhoaaOylFuYj9HqudxVMgo="
+  },
+  "n8n": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/n8n.svg",
+    "hash": "sha256-RbKCEI9gsS32y6aOP6Yz1Wlw6rTSrGse70OmC16imvU="
+  },
+  "navidrome": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/navidrome.svg",
+    "hash": "sha256-zYkRWBwRc8Bpba2usC+bsusf87a99cZMSbkPfLcCdM8="
+  },
+  "ntfy": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/ntfy.svg",
+    "hash": "sha256-XhFVsC6NgZ65AksSRN1janc5MJGNiKyRdgInX7nEKZE="
+  },
+  "openlist": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/openlist.svg",
+    "hash": "sha256-6pYu5QN3zURFoB0hop9xczaMx1UYUm7Unia3TEMyAkA="
+  },
+  "ownfoil": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/nintendo-switch.svg",
+    "hash": "sha256-AVZHVZw10u1WSyX6iBYAI93XFfn89uJ415db8PqQrnU="
+  },
+  "pairdrop": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/pairdrop.png",
+    "hash": "sha256-Sy783tmKg+WK/q287PDnVDiSPYkzKMOPproEvgCgpNo="
+  },
+  "paperless-ngx": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/paperless-ngx.svg",
+    "hash": "sha256-rD9pCxUb3xTha+vqUnIReLN/9hmGYKEljslEXq+yuNA="
+  },
+  "radicale": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/radicale.svg",
+    "hash": "sha256-gFC+Re6xo/zoCV2Ax0DWBVwm48tZ0QWIum/TOSz41Nc="
+  },
+  "sing-box": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/sing-box.svg",
+    "hash": "sha256-5ZtIK7R5Pl98jR40fELgNbq+tAzOqRdIeI0dpOMsV0s="
+  },
+  "snapcast": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/snapcast.svg",
+    "hash": "sha256-zXM5l/orXos/BkeDbEWogRvxGmoxtyqQ+VoOZaz7dcA="
+  },
+  "umami": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/umami.svg",
+    "hash": "sha256-joYGfUhZy2DEi59Ye3mkjKETnJYJmGmt/v8l8pbqY5w="
+  },
+  "uptime-kuma": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/uptime-kuma.svg",
+    "hash": "sha256-88qoqLrCU6d/oq5+e8mwYrVaAGq9eHsRFTNxQVLsdEw="
+  },
+  "vaultwarden": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/vaultwarden.svg",
+    "hash": "sha256-r6OvcjtN5/UC0syWI1KEKly0ECa7WUCp+XDLUnG5Rys="
+  },
+  "wled": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/wled.png",
+    "hash": "sha256-sxUVM0md2gR5MrlJRJV6v1xhCsFum4z0SfKEU/0OV7w="
+  },
+  "yt-dlp": {
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/yt-dlp.svg",
+    "hash": "sha256-nATnS1BXcOJBlCWucqfuTkDZIuqJj5GO48v2t3/Xhog="
+  }
+}
