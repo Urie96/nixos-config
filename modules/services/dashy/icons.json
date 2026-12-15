@@ -20,8 +20,8 @@
     "hash": "sha256-Ve/aG9bqHTJkRM549mq+Ke9z7AAp68xmnsknevyavmw="
   },
   "code-notes": {
-    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/obsidian.svg",
-    "hash": "sha256-jdGFVDA1fFzm9253IrX2topxKtmNK+W+a6d2Fr/Gl1Q="
+    "url": "https://github.com/Urie96/code-notes-vitepress/raw/refs/heads/main/docs/public/favicon.svg",
+    "hash": "sha256-++gg0ioJGrOD3pBpMZtfyzvrjBE7WhaSbuv4ucGTnp8="
   },
   "esphome": {
     "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/esphome.svg",
@@ -64,12 +64,12 @@
     "hash": "sha256-cV++VMNgpfquQf/6YqjRSriP/p32Ptym0iLQf5NDeVc="
   },
   "love-yue": {
-    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/lovable.svg",
-    "hash": "sha256-8QHE/qhIid63bOB1NUsMi0gviRkr34c/7GILAx5NT2E="
+    "url": "https://github.com/Urie96/Love/raw/refs/heads/master/src/assets/favicon.svg",
+    "hash": "sha256-z6Q9EAW9YxUjRFoYPmxG60F85wqa589B4HZzwnIaQdc="
   },
   "memos": {
-    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/memos.svg",
-    "hash": "sha256-bfxTo+w1OJyDd9xZP/g9jUZqpTmtEQJ6Pq8LGZEhP1g="
+    "url": "https://github.com/usememos/memos/raw/refs/heads/main/web/public/logo.svg",
+    "hash": "sha256-H2VXg1iotCBwK8BUfD64wE2r33FqTL9+ndPYR/VV1tE="
   },
   "music-assistant": {
     "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/music-assistant.svg",
@@ -96,8 +96,8 @@
     "hash": "sha256-6pYu5QN3zURFoB0hop9xczaMx1UYUm7Unia3TEMyAkA="
   },
   "ownfoil": {
-    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/nintendo-switch.svg",
-    "hash": "sha256-AVZHVZw10u1WSyX6iBYAI93XFfn89uJ415db8PqQrnU="
+    "url": "https://github.com/a1ex4/ownfoil/raw/refs/heads/master/app/static/favicon/favicon.svg",
+    "hash": "sha256-mky+UpmfH9Ft4A41FFHW27DbT/5u6zsIMhY6mrN39X8="
   },
   "pairdrop": {
     "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/pairdrop.png",
@@ -120,16 +120,16 @@
     "hash": "sha256-zXM5l/orXos/BkeDbEWogRvxGmoxtyqQ+VoOZaz7dcA="
   },
   "umami": {
-    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/umami.svg",
-    "hash": "sha256-joYGfUhZy2DEi59Ye3mkjKETnJYJmGmt/v8l8pbqY5w="
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/umami-light.svg",
+    "hash": "sha256-pxtMPtbhr08g+4fqdxujqLHc+GnnBnSZR5zCJrr1Z18="
   },
   "uptime-kuma": {
     "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/uptime-kuma.svg",
     "hash": "sha256-88qoqLrCU6d/oq5+e8mwYrVaAGq9eHsRFTNxQVLsdEw="
   },
   "vaultwarden": {
-    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/vaultwarden.svg",
-    "hash": "sha256-r6OvcjtN5/UC0syWI1KEKly0ECa7WUCp+XDLUnG5Rys="
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/vaultwarden-light.svg",
+    "hash": "sha256-kk0h8OUl1a4gigo3TbUiHgZZ/U7TisKQ+eh14W9nezU="
   },
   "wled": {
     "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/wled.png",

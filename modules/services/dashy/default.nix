@@ -236,21 +236,21 @@
                 (always {
                   title = "Code Notes";
                   description = "我的笔记";
-                  # 自己写的站点，没有上游图标，借 obsidian 的
+                  # 站点自己的 favicon（来自 code-notes-vitepress 仓库）
                   icon = localIcon "code-notes";
                   url = "https://lubui.com";
                 })
                 (ifEnabled (config.systemd.services ? hackbook) {
                   title = "HackBook";
                   description = "程序员专栏";
-                  # 同上，借 hacker-news 的
+                  # 站点没有可用的 svg 图标，借 hacker-news 的
                   icon = localIcon "hackbook";
                   url = "https://book.lubui.com:8443";
                 })
                 (ifEnabled (config.services.nginx.virtualHosts ? "huyue-src.lubui.com") {
                   title = "Love Yue";
                   description = "在一起纪念";
-                  # 同上，借 lovable 那颗心
+                  # 站点自己的 favicon（来自 Love 仓库）
                   icon = localIcon "love-yue";
                   url = "https://huyue-src.lubui.com:8443/";
                 })
