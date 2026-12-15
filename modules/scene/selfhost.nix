@@ -49,7 +49,7 @@
       authelia
       audiobookshelf
       searx
-      calibre
+      # calibre
       bookorbit
       kosync
       ownfoil

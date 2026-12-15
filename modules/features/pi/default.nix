@@ -163,9 +163,10 @@ in
     {
       imports = [ homeModule ];
 
-      home.packages = [
+      home.packages = with pkgs; [
         nur.obscura
-        pkgs.agent-browser
+        agent-browser
+        lark-cli
       ];
 
       programs.pi-coding-agent = {
@@ -232,20 +233,28 @@ in
             "grilling"
             "context7-cli"
             "ui-ux-pro-max"
+            "skill-creator"
           ] (name: "${nur.skills.${name}}/skills/${name}")
           // {
             agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
+            lark-cli = nur.skills.lark-cli.override { lark-cli = pkgs.lark-cli; };
           };
 
-        mcp.mcpServers.obscura = {
-          # 写绝对路径，不依赖 PATH：mcp server 由 pi 自己 spawn，不受
-          # 交互 shell 的 PATH 影响，免得 pi 从别处启动时找不到。
-          command = "${nur.obscura}/bin/obscura";
-          args = [
-            "mcp"
-            "--allow-private-network"
-          ];
-          description = "Headless browser: render and extract web pages";
+        mcp.mcpServers = {
+          obscura = {
+            # 写绝对路径，不依赖 PATH：mcp server 由 pi 自己 spawn，不受
+            # 交互 shell 的 PATH 影响，免得 pi 从别处启动时找不到。
+            command = "${nur.obscura}/bin/obscura";
+            args = [
+              "mcp"
+              "--allow-private-network"
+            ];
+            description = "Headless browser: render and extract web pages";
+          };
+          nixos = {
+            command = "${pkgs.mcp-nixos}/bin/mcp-nixos";
+            description = "Use this server for any question about nixpkgs packages, NixOS / home-manager / nix-darwin / nixvim / NVF options, flakes, FlakeHub, channels, the binary cache, store paths, or the NixOS wiki and nix.dev docs. It queries live APIs (search.nixos.org, NixHub, FlakeHub, cache.nixos.org) and is faster and more current than `nix search`, scraping search.nixos.org by hand, or running `gh api` against NixOS/nixpkgs.";
+          };
         };
       };
 
