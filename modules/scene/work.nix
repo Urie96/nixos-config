@@ -134,8 +134,9 @@ in
       sops.secrets."vars/shared/${ipPushKeyName}/key".owner = "root";
 
       launchd.daemons.work-macbook-ip-push.serviceConfig = {
-        # 远端那条强制命令会忽略这里给的命令，所以不传命令，只要连接成功即可
-        # （-N 不行：强制命令模式下远端脚本仍会执行，用 -N 会直接挂住）。
+        # 不传远端命令：authorized_keys 里那条是强制命令，客户端给什么都会被它替换，
+        # 所以传了也没用。也不能用 -N（那是「不执行远端命令」），那样强制命令不会跑，
+        # 连接会一直挂到超时。
         ProgramArguments = [
           "/usr/bin/ssh"
           "-i"
