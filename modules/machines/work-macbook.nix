@@ -26,9 +26,6 @@
         # 的 flake.sysModules.nix-builders-client-work（hostName 是 /etc/hosts 里的
         # `work-macbook`，本文件不管地址）。
         nix-builders-builder-work
-        # 定时把自己当前的 IP 上报给 devbox（改写那边的 /etc/hosts 里
-        # `work-macbook` 那一行），这样 devbox 的远程 builder 不受 IP 变化影响。
-        work-macbook-ip-push
         # 拉取式自动部署：这台不在局域网里，nixbot 推不进来，改成定时拉
         # cache.lubui.com 上的 desired-state 清单、比较、拉闭包并激活。
         pull-deploy
