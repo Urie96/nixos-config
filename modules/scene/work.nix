@@ -63,11 +63,11 @@ let
   # DNS / mDNS（实测跨网段组播不通、`work-macbook.local` 解析不到），所以让
   # **有 IP 的那一端（Mac）主动上报**：
   #
-  #   Mac 上的 launchd 定时任务（5 分钟一次）用一把专用 key ssh 到 devbox，
-  #   → devbox 的 authorized_keys 里这条 key 是 `restrict,command=…` 强制命令，
-  #     只能执行 `set-work-macbook-ip`；
-  #   → 强制命令里把 sshd 设好的 `$SSH_CLIENT` 当参数传进去（客户端不可伪造）；
-  #   → 脚本原地改写 devbox 的 /etc/hosts 里 `work-macbook` 那一行。
+  #   Mac 上的 launchd 定时任务（5 分钟一次）用一把专用 key ssh 到 devbox 的 root，
+  #   → devbox 的 /etc/ssh/authorized_keys.d/root 里这条 key 是 `restrict,command=…`
+  #     强制命令，只能执行 `set-work-macbook-ip`；
+  #   → 脚本读 sshd 设好的 `$SSH_CLIENT`（内核记录的连接源地址，客户端伪造不了），
+  #     原地改写 devbox 的 /etc/hosts 里 `work-macbook` 那一行。
   #
   # 于是 `hostName = "work-macbook:2222"` 一直有效：nix daemon 每次连接才解析
   # 主机名，/etc/hosts 变了不需要重启 daemon。
@@ -76,23 +76,22 @@ let
   # 方案只有一条几分钟一次、几百字节的上报连接，builder 仍是 devbox 直连 Mac。
   # 为什么不用外网 DNS（dnspod）：两台机都在内网，内网地址没必要进公网 DNS。
   #
-  # 前提（都要人工做一次）：
-  #   · Mac 能连到 devbox 的 22 端口：`ssh yangrui.0@10.37.107.28 true`
-  #   · devbox 上 yangrui.0 是 NOPASSWD sudo（目前是 `(ALL) NOPASSWD: ALL`）；
-  #   · 首次生成 key 后把公钥追加到 devbox 的 ~/.ssh/authorized_keys
-  #     （devbox 的 sshd 是宿主 Debian 管的，不在 system-manager 里），那一行是：
-  #
-  #       restrict,command="/usr/bin/sudo -n /run/current-system/sw/bin/set-work-macbook-ip $SSH_CLIENT" \
-  #         ssh-ed25519 AAAA…<vars/per-machine/work-macbook/work-macbook-ip-push/pub/value> work-macbook-ip-push
-  #
-  #     为什么把 `$SSH_CLIENT` 当参数传：sshd 用 `sh -c "<forced command>"` 执行，
-  #     所以由 sshd 展开（客户端改不了）；而 `sudo` 会清环境变量，脚本里直接读
-  #     SSH_CLIENT 是拿不到的。
+  # 唯一的人工前提：Mac 能连到 devbox 的 22 端口（`ssh root@10.37.107.28 true`）。
+  # 公钥不用手工加：devbox 的 sshd 已经由 system-manager 接管
+  # （modules/features/ssh/sshd.nix），下面把公钥声明进
+  # `users.users.root.openssh.authorizedKeys`，模块会落成
+  # /etc/ssh/authorized_keys.d/root（AuthorizedKeysFile 默认包含这个目录）。
   #
   # 这把 key 只有 work-macbook 用（私钥只投到这台 Mac），所以是 per-machine var：
   # `vars/per-machine/work-macbook/<名字>/`，recipient 也只有这台机 + admin，
-  # devbox 拿不到私钥。
+  # devbox 拿不到私钥。生成：`clan vars generate work-macbook -g work-macbook-ip-push`。
   ipPushKeyName = "work-macbook-ip-push";
+
+  # devbox 的地址写死：它是公司里固定 10.37.107.28 的开发机（gitea 的 ROOT_URL
+  # 也是这个 IP）。会变的是 Mac 那端。登录用 root（那条 key 被强制命令限制成
+  # 只能跑一个脚本），所以不需要 devbox 上有 NOPASSWD sudo。
+  ipPushDevboxUser = "root";
+  ipPushDevboxHost = "10.37.107.28";
 
   ipPushGenerator =
     { pkgs, ... }:
@@ -114,7 +113,43 @@ in
   # codex 只有 Home Manager 实现：系统侧 import 它就会挂到主用户的 HM 上
   # （见 modules/features/codex.nix），work-common 里只留配置差异。
   flake.darwinModules.work =
-    { config, ... }:
+    {
+      config,
+      pkgs,
+      ...
+    }:
+    let
+      # 私钥路径：per-machine var，由 sops 投到 /run/secrets。
+      keyPath = config.clan.core.vars.generators.${ipPushKeyName}.files.key.path;
+
+      # sops 的 launchd daemon（org.nixos.sops-install-secrets）和这个 agent 是**并行**
+      # 加载的：开机/切换时可能我们先跑、密钥还没落到 /run/secrets，那时 ssh 会报
+      #   Warning: Identity file … not accessible: No such file or directory
+      # 然后 publickey 认证失败。所以先等它（最多 60s），还没到就静默退出，5 分钟后
+      # 下一轮再来，不往日志里刷失败。
+      #
+      # 另外远端是强制命令（authorized_keys 里的 `command=`），客户端给什么都会被替换，
+      # 所以这里不传远端命令；也不能用 -N（「不执行远端命令」），那样强制命令不会跑，
+      # 连接会一直挂到超时。
+      pushScript = pkgs.writeShellScript "work-macbook-ip-push" ''
+        set -eu
+        key=${keyPath}
+        i=0
+        while [ ! -r "$key" ]; do
+          if [ "$i" -ge 30 ]; then
+            echo "$key 还不存在（sops 还没装好），等下一轮" >&2
+            exit 0
+          fi
+          i=$((i + 1))
+          sleep 2
+        done
+        # devbox 的主机公钥走 TOFU，记在 root 的 known_hosts（只第一次写）。
+        exec /usr/bin/ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+          -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new \
+          -o UserKnownHostsFile=/var/root/.ssh/known_hosts -o LogLevel=ERROR \
+          ${ipPushDevboxUser}@${ipPushDevboxHost}
+      '';
+    in
     {
       imports = [
         self.darwinModules.codex
@@ -126,30 +161,8 @@ in
       # 属主 root，下面的系统级 launchd daemon 正好以 root 跑，直接 -i 读它。
       # 这是 per-machine var（只有这台机是 recipient），路径直接从 generator 里取，
       # 不手写 `vars/per-machine/<机器>/…`。
-
       launchd.daemons.work-macbook-ip-push.serviceConfig = {
-        # 不传远端命令：authorized_keys 里那条是强制命令，客户端给什么都会被它替换，
-        # 所以传了也没用。也不能用 -N（那是「不执行远端命令」），那样强制命令不会跑，
-        # 连接会一直挂到超时。
-        ProgramArguments = [
-          "/usr/bin/ssh"
-          "-i"
-          config.clan.core.vars.generators.${ipPushKeyName}.files.key.path
-          "-o"
-          "IdentitiesOnly=yes"
-          "-o"
-          "BatchMode=yes"
-          "-o"
-          "ConnectTimeout=10"
-          # devbox 的主机公钥走 TOFU，记在 root 的 known_hosts（只第一次写）。
-          "-o"
-          "StrictHostKeyChecking=accept-new"
-          "-o"
-          "UserKnownHostsFile=/var/root/.ssh/known_hosts"
-          "-o"
-          "LogLevel=ERROR"
-          "root@10.37.107.28"
-        ];
+        ProgramArguments = [ (toString pushScript) ];
         StartInterval = 300;
         RunAtLoad = true;
         StandardErrorPath = "/var/log/work-macbook-ip-push.log";
