@@ -26,6 +26,15 @@
 
       gen = config.clan.core.vars.generators.bookorbit;
       envFile = gen.files.env.path;
+
+      # OIDC 客户端凭据：明文给 BookOrbit（它存进自己的数据库），pbkdf2 摘要给
+      # authelia（它的 YAML 只收摘要）。跟 gitea / immich 同一个套路。
+      oidcGen = config.clan.core.vars.generators.bookorbit-oidc;
+
+      # BookOrbit 只认「{APP_URL}/oauth2-callback」这一个网页回调地址
+      # （server/src/modules/auth/oidc/redirect-uri.ts 里的白名单），
+      # 改 APP_URL 时这里必须一起改，否则 authelia 那边和 BookOrbit 对不上。
+      oidcCallback = "${appUrl}/oauth2-callback";
     in
     {
       # 凭据只以 EnvironmentFile 的形式交给 systemd（nix store 里没有明文）。
@@ -48,6 +57,64 @@
         '';
       };
 
+      # authelia 侧的 OIDC 客户端。BookOrbit 的 provider 配置存在它自己的数据库里
+      # （管理页 Settings → Admin → OIDC / SSO 填），所以这里只能配 IdP 这一半；
+      # 管理页要填的 issuer / client id / secret 写在文件末尾的注释里。
+      clan.core.vars.generators.bookorbit-oidc = {
+        files.client-secret = { };
+        files.client-secret-hash.secret = false;
+        runtimeInputs = with pkgs; [
+          coreutils
+          openssl
+          gnused
+        ];
+        script = ''
+          openssl rand -hex 32 | tr -d '\n' > "$out/client-secret"
+          ${pkgs.authelia}/bin/authelia crypto hash generate pbkdf2 --variant sha512 \
+            --password "$(cat "$out/client-secret")" |
+            sed 's/^Digest: //' > "$out/client-secret-hash"
+        '';
+      };
+
+      my.authelia.oidcClients = [
+        {
+          client_id = "bookorbit";
+          client_name = "BookOrbit";
+          client_secret = oidcGen.files.client-secret-hash.value;
+          public = false;
+          # BookOrbit 换 token 时把 client_secret 放在 form body 里
+          # （oidc-token-client.service.ts：client_secret_post，不做 HTTP Basic）。
+          token_endpoint_auth_method = "client_secret_post";
+          # 前端 initiateLogin() 永远带 S256 challenge；authelia 里只要
+          # pkce_challenge_method 非空就等于强制 PKCE（client.go 的
+          # RequirePKCE: RequirePKCE || PKCEChallengeMethod != ""），所以声明方法、
+          # 不额外强制。authelia 默认方法不是 S256，不写这行网页端会报
+          # invalid code challenge method。
+          require_pkce = false;
+          pkce_challenge_method = "S256";
+          redirect_uris = [
+            oidcCallback
+            # iOS/Android 官方 App 用的自定义 scheme，等于 BookOrbit 服务端
+            # NATIVE_REDIRECT_URI 的默认值。不用 App 可以删掉这一行。
+            "bookorbit://oauth2-callback"
+          ];
+          # 不能写 openid（authelia 会直接报配置错误）。groups 是管理页
+          # 「Group Mappings」的前提：没有这个 scope，userinfo 里就没有
+          # groups claim，组映射永远匹配不到东西。
+          scopes = [
+            "profile"
+            "email"
+            "groups"
+          ];
+          # 家里没开 TOTP；以后想强制二次验证改成 "two_factor"。
+          authorization_policy = "one_factor";
+          id_token_signed_response_alg = "RS256";
+          access_token_signed_response_alg = "none";
+          # BookOrbit 直接 GET userinfo 当 JSON 解析，必须是未签名的
+          userinfo_signed_response_alg = "none";
+        }
+      ];
+
       services.bookorbit = {
         enable = true;
         environmentFile = envFile;
@@ -65,6 +132,12 @@
           # 网页里「新建书库」的目录选择器只允许在书库根目录下浏览，
           # 不暴露整机文件系统。
           LIBRARY_BROWSE_ROOT = libraryDir;
+          # home-server 上 *.lubui.com 由本地 dnsmasq 答成 192.168.1.7
+          # （modules/services/dnsmasq.nix），也就是私网地址。BookOrbit 服务端自己
+          # 去拉 discovery / JWKS，默认把私网 issuer 当 SSRF 打回去（NODE_ENV 是
+          # production，所以连「dev 模式自动放开」都没有）。不设这个，管理页点
+          # 「Test」会报 "resolves to a private or local network address"。
+          OIDC_ALLOW_LOCAL_ISSUERS = "true";
         };
       };
 
@@ -83,5 +156,21 @@
           '';
         };
       };
+
+      # BookOrbit 侧的 provider 只能在自己的管理页建（存在它的数据库 oidc_providers
+      # 表里，没有环境变量入口），部署后去 Settings → Admin → OIDC / SSO →
+      # Add Provider 填这些值：
+      #
+      #   Slug            authelia
+      #   Display Name    Authelia
+      #   Issuer URI      ${config.my.authelia.url}
+      #   Client ID       bookorbit
+      #   Client Secret   clan vars get home-server bookorbit-oidc/client-secret
+      #   Scopes          openid profile email groups
+      #   Claim Mapping   默认值即可（preferred_username / name / email / groups）
+      #   Auto-Provision  按需开；已有本地账号想绑过来就同时开 Allow local
+      #                   account linking
+      #
+      # 填完先点「Test」确认能拉到 discovery，再回列表把 provider 启用。
     };
 }
