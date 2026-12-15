@@ -104,8 +104,8 @@
     "hash": "sha256-Sy783tmKg+WK/q287PDnVDiSPYkzKMOPproEvgCgpNo="
   },
   "paperless-ngx": {
-    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/paperless-ngx.svg",
-    "hash": "sha256-rD9pCxUb3xTha+vqUnIReLN/9hmGYKEljslEXq+yuNA="
+    "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/paperless-dark.svg",
+    "hash": "sha256-6Mam5Bg4nKm38+z9g4eaEItY7mCPzaIiKzalE1R9jbI="
   },
   "radicale": {
     "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/radicale.svg",
