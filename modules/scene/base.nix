@@ -57,6 +57,9 @@
       fish
       lazygit
       pi
+      # /etc/fonts 换成 Nix 生成的那份（字体包直接进 <dir>）。五个 class 的字体
+      # 都在 modules/system/fonts.nix，入口一律叫 `font`。
+      font
       neovim
       yazi
       tmux
@@ -83,6 +86,9 @@
       tmux
       nix-daemon
       home
+      # nix-on-droid 没有 fonts.* 也没有那个 enable 占位：上游字体模块由它引入，
+      # 配置在 modules/system/fonts.nix（见 modules/common/nixos-upstream.nix）
+      nixos-upstream
       font
       basePkgs
     ];

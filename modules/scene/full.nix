@@ -29,6 +29,9 @@
         yabai
         skhd
         homebrew
+        # macOS 没有 fonts.*：上游 fontconfig 模块由它引进来，配置在
+        # modules/system/fonts.nix（见 modules/common/nixos-upstream.nix）
+        nixos-upstream
         font
 
         rclone
