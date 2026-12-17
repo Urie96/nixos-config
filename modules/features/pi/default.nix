@@ -234,6 +234,8 @@ in
             "context7-cli"
             "ui-ux-pro-max"
             "skill-creator"
+            "diagram-design"
+            "ffmpeg-skill"
           ] (name: "${nur.skills.${name}}/skills/${name}")
           // {
             agent-browser = "${pkgs.agent-browser}/skills/agent-browser";

@@ -26,7 +26,7 @@
           appearance = "dark";
           theme = "catppuccin-mocha";
           telemetry = false;
-          # 对应 modules/desktop/font.nix 里发给 Windows 的 maple-mono。
+          # 对应 modules/system/fonts.nix 里发给 Windows 的 maple-mono。
           font = "Maple Mono NF CN";
         };
 
