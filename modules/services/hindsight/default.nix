@@ -98,128 +98,16 @@
       controlPlanePort = 9999;
 
       # ── OpenAI /v1/embeddings → ark /embeddings/multimodal 的转发器 ──
-      # 只做一件事：hindsight 按 OpenAI 协议发一批文本，这里按「一条文本一次
-      # ark 请求」拆开发（ark 的多条 input 会被融合成一条向量，不能用），再把
-      # 结果拼回 OpenAI 的 data[]。并发上限由 ARK_EMBEDDINGS_CONCURRENCY 控制，
-      # 避免把 ark 的 TPM 打满。
+      # 脚本本体在同目录的 hindsight-ark-embeddings.py（纯 stdlib，~170 行）：
+      # hindsight 按 OpenAI 协议发一批文本，它按「一条文本一次 ark 请求」拆开发
+      # （ark 的多条 input 会被融合成一条向量，不能用），再把结果拼回 data[]。
+      # 并发上限、退避重试、连接复用都在脚本里，参数走下面的环境变量。
       embeddingsShim =
         pkgs.writers.writePython3Bin "hindsight-ark-embeddings"
           {
             doCheck = false; # 单文件脚本，不值得为 flake8 的行宽等风格规则绕
           }
-          ''
-            """OpenAI 兼容的 /v1/embeddings → ark /embeddings/multimodal 转发器。"""
-
-            import json
-            import os
-            from concurrent.futures import ThreadPoolExecutor
-            from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-            from urllib import error, request
-
-            ARK_URL = os.environ["ARK_EMBEDDINGS_URL"]
-            ARK_MODEL = os.environ["ARK_EMBEDDINGS_MODEL"]
-            ARK_KEY = os.environ["ARK_EMBEDDINGS_API_KEY"]
-            # 默认 1024 维：pgvector HNSW 上限 2000，而 ark 只接受 1024/2048。
-            ARK_DIMENSIONS = int(os.environ.get("ARK_EMBEDDINGS_DIMENSIONS", "1024"))
-            PORT = int(os.environ.get("EMBEDDINGS_SHIM_PORT", "3120"))
-            CONCURRENCY = max(1, int(os.environ.get("ARK_EMBEDDINGS_CONCURRENCY", "4")))
-            TIMEOUT = float(os.environ.get("ARK_EMBEDDINGS_TIMEOUT_SECONDS", "60"))
-
-
-            def embed_one(text, dimensions):
-                """一条文本一次 ark 请求（多条 input 会被融合成一条向量）。"""
-                payload = json.dumps(
-                    {
-                        "model": ARK_MODEL,
-                        "input": [{"type": "text", "text": text}],
-                        "dimensions": dimensions,
-                    }
-                ).encode("utf-8")
-                req = request.Request(
-                    ARK_URL,
-                    data=payload,
-                    method="POST",
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": "Bearer " + ARK_KEY,
-                    },
-                )
-                try:
-                    with request.urlopen(req, timeout=TIMEOUT) as resp:
-                        body = json.load(resp)
-                except error.HTTPError as exc:
-                    detail = exc.read().decode("utf-8", "replace")[:400]
-                    raise RuntimeError("ark HTTP %s: %s" % (exc.code, detail))
-                vector = (body.get("data") or {}).get("embedding")
-                if not isinstance(vector, list):
-                    raise RuntimeError("unexpected ark response: " + json.dumps(body)[:400])
-                return vector
-
-
-            class Handler(BaseHTTPRequestHandler):
-                protocol_version = "HTTP/1.1"
-
-                def _send(self, code, payload):
-                    body = json.dumps(payload).encode("utf-8")
-                    self.send_response(code)
-                    self.send_header("Content-Type", "application/json")
-                    self.send_header("Content-Length", str(len(body)))
-                    self.end_headers()
-                    self.wfile.write(body)
-
-                def do_GET(self):
-                    if self.path.rstrip("/") in ("", "/health", "/v1/health"):
-                        self._send(200, {"status": "ok", "model": ARK_MODEL})
-                    else:
-                        self._send(404, {"error": {"message": "not found"}})
-
-                def do_POST(self):
-                    if not self.path.rstrip("/").endswith("/embeddings"):
-                        self._send(404, {"error": {"message": "not found"}})
-                        return
-                    try:
-                        length = int(self.headers.get("Content-Length") or 0)
-                        payload = json.loads(self.rfile.read(length) or b"{}")
-                        inputs = payload.get("input")
-                        if isinstance(inputs, str):
-                            inputs = [inputs]
-                        if not isinstance(inputs, list) or not inputs:
-                            raise ValueError("input must be a string or a non-empty list")
-                        texts = []
-                        for item in inputs:
-                            if not isinstance(item, str):
-                                raise ValueError("only text input is supported")
-                            texts.append(item)
-                        # hindsight 配了 EMBEDDINGS_OPENAI_DIMENSIONS 就会带上这个字段，
-                        # 转发给 ark；没带就用默认值。
-                        dimensions = payload.get("dimensions") or ARK_DIMENSIONS
-                        with ThreadPoolExecutor(max_workers=CONCURRENCY) as pool:
-                            vectors = list(
-                                pool.map(lambda text: embed_one(text, dimensions), texts)
-                            )
-                    except Exception as exc:
-                        # 原样回给 hindsight：它的 openai provider 会按 5xx 重试。
-                        self._send(
-                            500, {"error": {"message": str(exc), "type": "embeddings_shim_error"}}
-                        )
-                        return
-                    self._send(
-                        200,
-                        {
-                            "object": "list",
-                            "model": payload.get("model") or ARK_MODEL,
-                            "data": [
-                                {"object": "embedding", "index": i, "embedding": v}
-                                for i, v in enumerate(vectors)
-                            ],
-                            "usage": {"prompt_tokens": 0, "total_tokens": 0},
-                        },
-                    )
-
-
-            if __name__ == "__main__":
-                ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
-          '';
+          (builtins.readFile ./hindsight-ark-embeddings.py);
     in
     {
       # 数据库（幂等）：库 + role 都交给 postgresql-setup 的 ensure* 建，
@@ -307,9 +195,13 @@
           # pgvector HNSW 上限 2000 维，而 ark 只给 1024/2048，所以固定 1024。
           ARK_EMBEDDINGS_DIMENSIONS = "1024";
           EMBEDDINGS_SHIM_PORT = toString embeddingsPort;
-          # ark 的 TPM 有限，一条文本一次请求，所以并发别开太大；hindsight 侧
-          # 还有 MAX_CONCURRENT_REQUESTS / BATCH_SIZE 两层，见下面。
-          ARK_EMBEDDINGS_CONCURRENCY = "4";
+          # ark 那个接入点现在是 RPM 30k / TPM 1000k，实测瓶颈是 embedding（不是
+          # LLM），所以把在飞的 ark embedding 请求数抬到 32（之前实际只有 4-16）。
+          # 这 32 是**进程级全局**上限：一个线程池，所有请求共用；命中 429 时 shim
+          # 自己指数退避 + 抖动重试（最多 6 次、单次最长等 8s），不会把 500 甩给
+          # hindsight。想再激进就改这个数，先看 curl 127.0.0.1:3120/health 里的
+          # in_flight_peak / retries 往上涨就说明真撞限流了。
+          ARK_EMBEDDINGS_CONCURRENCY = "32";
           PYTHONUNBUFFERED = "1";
           # 内网直连，别走宿主/代理；请求头里的 key 已经够鉴权。
           no_proxy = "ark-cn-beijing.bytedance.net,127.0.0.1,localhost";
@@ -383,11 +275,29 @@
           HINDSIGHT_API_EMBEDDINGS_OPENAI_DIMENSIONS = "1024";
           # 转发器把每条文本拆成一次 ark 请求，所以 batch 别开大（默认 100），
           # 否则一次 retain 会瞬间打出一堆请求；两层相乘就是同时在飞的 ark 请求数。
-          HINDSIGHT_API_EMBEDDINGS_OPENAI_BATCH_SIZE = "8";
-          HINDSIGHT_API_EMBEDDINGS_MAX_CONCURRENT_REQUESTS = "4";
+          # 实际在飞数由 shim 的 ARK_EMBEDDINGS_CONCURRENCY（全局池）封顶，这里的
+          # batch 只影响 HTTP 往返次数：开大一点少跑几趟（一次 16 条就够用）。
+          HINDSIGHT_API_EMBEDDINGS_OPENAI_BATCH_SIZE = "16";
+          HINDSIGHT_API_EMBEDDINGS_MAX_CONCURRENT_REQUESTS = "8";
           # doubao-embedding-vision 的纯文本上限没写在文档里，按 4096 保守截断
           # （hindsight 用自己的分词器算，中文/代码会偏多）。
           HINDSIGHT_API_EMBEDDINGS_MAX_INPUT_TOKENS = "4096";
+
+          # ── 知识库（Knowledge Bank）的 embedder ──
+          # KB 默认用 `local`（google/embeddinggemma-2，进程内跑），要 torch;
+          # slim 包没有 torch，第一次 ingest 就挂在
+          #   ModuleNotFoundError: No module named 'torch'
+          # 文档的 status 会一直 pending、error 里写着重试。
+          #
+          # `text` = 复用上面那个 memory banks 的 embedder（ark 转发器 →
+          # doubao-embedding-vision，1024 维），只嵌文本：.md/.txt/.json/.csv 之类
+          # 直接可用，PDF 走它的文本层（没有页面图片那一半）。图片/音频/视频片段
+          # 需要多模态 embedder，那时才改用 gemini / voyage / cohere 那些托管
+          # provider（都要求外网，本机目前不通）。
+          #
+          # 换 provider 是安全的：KB 的 vector 列维度在**首次 ingest 时**才钉住
+          # （迁移里是不带维度的 untyped column），现在库里还没有任何 KB。
+          HINDSIGHT_API_KB_EMBEDDINGS_PROVIDER = "text";
 
           # ── API 鉴权 ──
           # 光设 HINDSIGHT_API_TENANT_API_KEY 不够：它只是内置
