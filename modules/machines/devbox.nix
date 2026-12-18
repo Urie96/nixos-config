@@ -44,6 +44,9 @@
             nix-builders-client-work
             # 定时从 cache.lubui.com 拉 desired-state 清单并切换（见下面 pullDeploy）
             pull-deploy
+            # 记忆服务（hindsight-api + postgres 里的 pgvector 库，见
+            # modules/services/hindsight.nix）：只监听 127.0.0.1:8888。
+            hindsight
           ])
           ++ [
             (
