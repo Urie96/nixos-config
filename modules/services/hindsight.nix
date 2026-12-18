@@ -17,13 +17,16 @@
   #   hindsight-control-plane  Web UI（Next.js），只读页面 + 调 API，不存数据
   #
   # UI 和 API 都只监听回环（devbox 没有反代/证书）：本地用就直接开，从别的
-  # 机器用就开两条隧道：
-  #   ssh -L 8888:127.0.0.1:8888 -L 9999:127.0.0.1:9999 devbox
-  # 然后浏览器开 http://127.0.0.1:9999（UI 会去调 8888）。
-  # UI 默认不设访问口令（日志里会打 "No API key configured (public access)"）：
-  # API 本身也没有认证，给 UI 单方面加锁意义不大，两个都在回环上就行。
-  # 真要加就设 HINDSIGHT_CP_ACCESS_KEY（值要自己发），那时建议顺手把 API 也从
-  # 回环挪到反代后面。
+  # 绑定地址：API（含 MCP）和 UI 都监听 0.0.0.0，便于从公司网内其它机器直连；
+  # embeddings 转发器仍然只听 127.0.0.1（它拿我们的 ark key 去调远端，不能让
+  # 别人白用）。暴露面因此要靠鉴权兜住：
+  #   · API / MCP  → Bearer token（ApiKeyTenantExtension，token = 共享 ark key）
+  #   · UI         → 登录口令（HINDSIGHT_CP_ACCESS_KEY，中间件会把 /api/* 和
+  #                   所有页面都挡在登录后面，cookie 里存 session）
+  # 仍然公开的：/health、/health/ready、/health/live、/metrics、/v1/version
+  # （它们不带鉴权依赖，只是健康/指标，别在上层做敏感假设就行）。
+  # 注意 system-manager 不管宿主防火墙，有没有真的能从别的机器访问取决于
+  # devbox 宿主自己的 iptables/nft 和网段。
   #
   # 几个关键决定：
   #
@@ -271,12 +274,24 @@
         '';
       };
 
-      # LLM 的 key → systemd 的 EnvironmentFile（sops 模板里是占位符，真正的
-      # 替换由 sops-install-secrets 完成，所以两个服务都排在它后面启动）。
-      # 转发器用的是同一把 ark key，但单独给一个变量名，免得混淆。
+      # 所有需要用 key 的东西都写进同一个 EnvironmentFile（模板里是占位符，真正的
+      # 替换由 sops-install-secrets 完成，所以三个服务都排在它后面启动）。
+      # 值全部来自同一个共享 clan var（vars/shared/ark-api-key/key），只是分给
+      # 不同变量名：
+      #   HINDSIGHT_API_LLM_API_KEY          调 ark 的 LLM
+      #   ARK_EMBEDDINGS_API_KEY             转发器调 ark 的 embeddings
+      #   HINDSIGHT_API_TENANT_API_KEY       客户端调 API（含 MCP）的 Bearer token
+      #   HINDSIGHT_CP_DATAPLANE_API_KEY     UI 服务端调 API 时带的那个 token
+      #   HINDSIGHT_CP_ACCESS_KEY            UI 的登录口令（middleware 校 session cookie）
+      # 后三个是同一个值：按用户的要求直接复用 ark key。代价是这个 key 现在
+      # 既是模型配额凭据又是 API/UI 口令，轮换时要一起换；换成独立 token 的
+      # 做法见下面 hindsight 服务的注释。
       sops.templates."hindsight.env".content = ''
         HINDSIGHT_API_LLM_API_KEY=${config.sops.placeholder."vars/shared/ark-api-key/key"}
         ARK_EMBEDDINGS_API_KEY=${config.sops.placeholder."vars/shared/ark-api-key/key"}
+        HINDSIGHT_API_TENANT_API_KEY=${config.sops.placeholder."vars/shared/ark-api-key/key"}
+        HINDSIGHT_CP_DATAPLANE_API_KEY=${config.sops.placeholder."vars/shared/ark-api-key/key"}
+        HINDSIGHT_CP_ACCESS_KEY=${config.sops.placeholder."vars/shared/ark-api-key/key"}
       '';
 
       systemd.services.hindsight-embeddings = {
@@ -325,10 +340,9 @@
         wants = [ "hindsight-embeddings.service" ];
 
         environment = {
-          # 只监听回环：devbox 没有反代/证书，也没开防火墙。要从别的机器用就
-          #   ssh -L 8888:127.0.0.1:8888 devbox
-          # 或者让 pi / 其他 agent 直接连 http://127.0.0.1:8888/mcp。
-          HINDSIGHT_API_HOST = "127.0.0.1";
+          # 监听所有网卡（便于其它机器直连）；访问必须带 Bearer token，见上面
+          # 的 HINDSIGHT_API_TENANT_* 。只想本机用时改回 127.0.0.1 即可。
+          HINDSIGHT_API_HOST = "0.0.0.0";
           HINDSIGHT_API_PORT = toString apiPort;
 
           # 后台 worker 的身份。默认取主机名，显式钉住的意义是：进程被杀时它
@@ -375,6 +389,29 @@
           # （hindsight 用自己的分词器算，中文/代码会偏多）。
           HINDSIGHT_API_EMBEDDINGS_MAX_INPUT_TOKENS = "4096";
 
+          # ── API 鉴权 ──
+          # 光设 HINDSIGHT_API_TENANT_API_KEY 不够：它只是内置
+          # ApiKeyTenantExtension 读配置用的形状（loader 会把
+          # HINDSIGHT_API_TENANT_* 收成 {api_key=…, mcp_auth_disabled=…}），
+          # 必须同时用 HINDSIGHT_API_TENANT_EXTENSION 把那个扩展选上，否则
+          # 默认的 DefaultTenantExtension 根本不看 key（所有请求放行）。
+          # 它做的事很简单：比对 Authorization: Bearer <key>，不等就 401，
+          # 等则返回单个 schema（public），没有多租户逻辑。
+          #
+          # MCP 端点（/mcp/*）默认也走同一套校验（tenant_extension.authenticate_mcp
+          # → authenticate），所以 pi 之类客户端必须在请求头里带同一个 Bearer：
+          #   "headers": { "Authorization": "Bearer ${ARK_API_KEY}" }
+          # pi 的 mcp.json 支持 ${ENV} 展开（也能写 !command），所以 key 不用落进
+          # nix store，由 wrapper / 运行环境注入同名的环境变量即可。
+          # （另一个写法是 HINDSIGHT_API_MCP_AUTH_TOKEN：那是旧的独立 token 模式，
+          #   设了就不看 tenant 扩展；这里不用，避免两套口令。)
+          # /health、/health/ready、/health/live、/metrics 不带鉴权依赖，保持公开。
+          #
+          # 想换成独立 token（不跟 ark key 绑在一起）：在 devbox 的假机器里加一个
+          # clan.core.vars.generators（写法同 modules/services/niks3-work.nix 的
+          # niks3.api-token），然后把上面模板里那两行换成它的 placeholder。
+          HINDSIGHT_API_TENANT_EXTENSION = "hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension";
+
           # ── Reranker ──
           # rrf = reciprocal rank fusion，不调模型（见文件头的说明）。
           HINDSIGHT_API_RERANKER_PROVIDER = "rrf";
@@ -409,16 +446,20 @@
       # Web UI（Control Plane）：Next.js standalone 里的 node 服务，自己无状态，
       # 只把页面上的操作转发给 API。
       #
-      # 几个参数都是命令行显式传的：HOSTNAME / PORT 这两个环境变量名太通用，
-      # 万一被宿主环境或别的 unit 设过，服务会莫名其妙监听 0.0.0.0 或换端口。
-      # 绑定分明为 127.0.0.1，上游默认是 0.0.0.0（那会直接把这个内部存储界面
-      # 暴露到公司内网）。
+      # 监听 0.0.0.0（方便从别的机器开），因此必须配 HINDSIGHT_CP_ACCESS_KEY：
+      # 它的 middleware 会对 /api/* 和所有页面校验 session cookie，没登录的请求
+      # 直接被重定向到登录页；登录口令就是共享 ark key（同一份 sops 模板）。
+      # 不配这个口令时 middleware 不会拦任何请求，而 UI 服务端又自带 dataplane
+      # token——等于把记忆库的公网写权限送人了，所以不能只改 bind 地址。
+      # port/URL 都是命令行显式传的：HOSTNAME / PORT 这两个环境变量名太通用，
+      # 万一被宿主或别的 unit 设过，服务会莫名其妙换端口/地址。
       systemd.services.hindsight-control-plane = {
         description = "Hindsight Control Plane（Web UI）";
         wantedBy = [ "multi-user.target" ];
         after = [
           "network.target"
           "hindsight.service"
+          "sops-install-secrets.service"
         ];
         wants = [ "hindsight.service" ];
         environment = {
@@ -428,7 +469,11 @@
           HOME = "/var/lib/hindsight-control-plane";
         };
         serviceConfig = {
-          ExecStart = "${controlPlanePackage}/bin/hindsight-control-plane --hostname 127.0.0.1 --port ${toString controlPlanePort} --api-url http://127.0.0.1:${toString apiPort}";
+          # UI 监听所有网卡；访问控制完全靠下面的 HINDSIGHT_CP_ACCESS_KEY。
+          ExecStart = "${controlPlanePackage}/bin/hindsight-control-plane --hostname 0.0.0.0 --port ${toString controlPlanePort} --api-url http://127.0.0.1:${toString apiPort}";
+          # API 开了鉴权之后，UI 服务端每次调 API 都要带 token；它从这个 env
+          # 文件里的 HINDSIGHT_CP_DATAPLANE_API_KEY 取（浏览器侧看不到这个值）。
+          EnvironmentFile = config.sops.templates."hindsight.env".path;
           DynamicUser = true;
           StateDirectory = "hindsight-control-plane";
           Restart = "always";
@@ -436,11 +481,15 @@
         };
       };
 
-      # 自检（部署后手工跑）：
-      #   systemctl status hindsight hindsight-embeddings hindsight-control-plane
-      #   curl -fsS http://127.0.0.1:8888/health/ready
+      # 自检（部署后手工跑，本机口径；从别的机器就把 127.0.0.1 换成 devbox 的 IP）：
+      #   ss -ltn | rg -e ':8888' -e ':9999' -e ':3120'   # 8888/9999 应为 0.0.0.0，3120 是 127.0.0.1
+      #   curl -fsS http://127.0.0.1:8888/health/ready                 # 公开
+      #   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8888/v1/default/banks   # 不带 key → 401
+      #   curl -fsS -H "$K" http://127.0.0.1:8888/v1/default/banks
+      #   curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8888/mcp/ \
+      #     -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'   # → 401
       #   curl -fsS http://127.0.0.1:3120/health
-      #   curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9999/dashboard
+      #   curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9999/dashboard   # 未登录 → 307 到登录页
       #   curl -fsS -X POST http://127.0.0.1:3120/v1/embeddings \
       #     -H 'Content-Type: application/json' -d '{"model":"x","input":["ping"]}'
       #   journalctl -u hindsight -f   # 启动时会打印配置摘要（provider/model/db）
