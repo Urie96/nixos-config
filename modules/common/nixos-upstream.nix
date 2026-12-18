@@ -79,8 +79,60 @@ let
       需要跟着改。'';
     builtins.concatStringsSep "\n" patched;
 
+  # ── fontconfig：上游 confPkg 里的 legacy 软链对非 NixOS 主机是悬空的 ─────────
+  #
+  # confPkg 里有一段 2020 年留下的兼容代码（PR #95358 之前编的包会读它）：
+  #
+  #   mkdir -p $out/etc/fonts/2.11
+  #   ln -s /etc/fonts/fonts.conf $out/etc/fonts/2.11/fonts.conf
+  #
+  # 注意它是**绝对路径软链**，指向宿主机的 /etc/fonts/fonts.conf。NixOS 上 /etc 由
+  # activation 建好，能解析；system-manager 不行：它建 /etc 之前先遍历 static env
+  # 并逐个 `fs::canonicalize`（crates/system-manager-engine/src/activate/etc_files.rs:231，
+  # 为的是把目录展开、软链换成真实路径）。在这台还没被接管的 Debian 上
+  # /etc/fonts 根本不存在，canonicalize 于是 ENOENT，整次 activation 中止：
+  #
+  #   ERROR ... Failed to get the canonical path of
+  #     /nix/store/...-fontconfig-conf/etc/fonts/2.11/fonts.conf
+  #
+  # 这个兼容软链对 system-manager 没有意义（这里不跑 2020 年前的包），所以在 eval
+  # 阶段把那 4 行整块删掉（头是 TODO 注释，尾是那行 `$out/etc/fonts/2.11/...`）。
+  # 上游删掉这段之后，这里也会因为找不到头而报错，正好提醒去掉这个 patch。
+  legacyHeader = "        # TODO: remove this legacy symlink";
+  legacyFooter = "              $out/etc/fonts/2.11/fonts.conf";
+
+  stripLegacyFontsConf =
+    text:
+    let
+      lines = lib.splitString "\n" text;
+      length = builtins.length;
+      go =
+        acc: seen: ls:
+        if ls == [ ] then
+          acc
+        else
+          let
+            line = builtins.head ls;
+            rest = builtins.tail ls;
+          in
+          if seen then
+            go acc (line != legacyFooter) rest
+          else if lib.hasPrefix legacyHeader line then
+            go acc true rest
+          else
+            go (acc ++ [ line ]) false rest;
+      patched = go [ ] false lines;
+    in
+    assert lib.assertMsg (length patched < length lines) ''
+      在 ${nixosModule "config/fonts/fontconfig.nix"} 里找不到 `${legacyHeader}` 那段
+      legacy 软链了：上游改过它，modules/common/nixos-upstream.nix 的
+      stripLegacyFontsConf 需要跟着改（或直接删掉这个 patch）。'';
+    builtins.concatStringsSep "\n" patched;
+
   fontconfigModule = builtins.toFile "fontconfig.nix" (
-    stripFontconfigEnable (builtins.readFile (nixosModule "config/fonts/fontconfig.nix"))
+    stripLegacyFontsConf (
+      stripFontconfigEnable (builtins.readFile (nixosModule "config/fonts/fontconfig.nix"))
+    )
   );
 in
 {
@@ -124,8 +176,23 @@ in
 
       config = {
         # 上游那行只写 `environment.etc.fonts.source`，它假设 /etc 由 NixOS 自己管。
-        # 发行版已经有一个 /etc/fonts，system-manager 得先把它备份走再接管：
-        # replaceExisting 会留一份 /etc/fonts.system-manager-backup，deactivate 时还原。
+        # 发行版已经有一个 /etc/fonts，所以想「接管并备份」：replaceExisting = true。
+        #
+        # 但注意：在 system-manager 1.1.0 里这对**目录**条目没有效果。
+        # 一个 source 是目录的 etc 条目，activation 时会展开成一个个子文件
+        # （static env 里每个文件一条），而 replaceExisting 是按**精确 target**
+        # 匹配继承的（crates/system-manager-engine/src/activate/etc_files.rs:247-252，
+        # 拿 `/etc/fonts/conf.d/xx.conf` 去和 entries 里的 `/etc/fonts` 比），
+        # 所以子文件永远拿不到这个 flag，遇到发行版已有的文件只会 warn：
+        #   Unmanaged path already exists in filesystem, please remove it ...
+        # 上游 main 也还是这样（2026-12 对比过，逻辑未变），不是本仓库写错。
+        #
+        # 实践上只能一次性把宿主机的 /etc/fonts 挪走（这台 devbox 是
+        # /etc/fonts.bak），让 system-manager 从零接管；不是为了绕过 warning 才挪，
+        # 因为替 system-manager 保留 Debian 那份只会得到一个「半边 Nix、半边 Debian」
+        # 的 /etc/fonts（fonts.conf 仍是 Debian 的，Nix 的 fonts.fontconfig 配置
+        # 不生效）。保留这个 flag 是为了上游哪天改成前缀匹配后自动生效。
+        #
         # 包在 mkIf 里：没启用 fontconfig 的主机根本不会有这个 etc 条目（source 是
         # 必填项，单独设 replaceExisting 会让 eval 失败）。
         environment.etc.fonts = lib.mkIf config.fonts.fontconfig.enable {
