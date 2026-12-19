@@ -18,8 +18,6 @@ let
       # hm.programs.pi-coding-agent。
       programs.pi-coding-agent = {
         settings = {
-          # scene 是「按机器用途覆盖 pi 默认值」的地方，modules/features/pi
-          # 里那套 deepseek/deepseek-flash 是通用默认，这里用 mkForce 让 work 场景赢。
           defaultModel = lib.mkForce "ep-20261120164206-s7lsp";
           defaultProvider = lib.mkForce "ark";
           enabledModels = [ "ark/*" ];

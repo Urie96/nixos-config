@@ -181,10 +181,14 @@ in
         # 通用默认值。scene 用 lib.mkForce 覆盖：这些是 json 里的叶子值
         # （字符串/列表），不是能递归合并的 attrset。
         settings = {
-          defaultModel = "deepseek-flash";
-          defaultProvider = "deepseek";
+          defaultModel = "DeepSeek-Flash";
+          defaultProvider = "minimax-cn";
           defaultThinkingLevel = "high";
-          enabledModels = [ "deepseek/deepseek-flash" ];
+          enabledModels = [
+            "minimax-cn/DeepSeek-Flash"
+            "deepseek/deepseek-flash"
+            "minimax-cn/MiniMax-M4"
+          ];
           theme = "catppuccin-mocha";
           packages = [
             "${nur.piExtensions.juicesharp-rpiv-web-tools}"
@@ -210,19 +214,6 @@ in
         prompts = builtins.mapAttrs (n: _: ./prompts + "/${n}") (
           lib.filterAttrs (_: type: type == "regular") (builtins.readDir ./prompts)
         );
-
-        models.providers.deepseek.models = [
-          {
-            contextWindow = 1000000;
-            id = "deepseek-flash";
-            input = [
-              "text"
-              "image"
-            ];
-            reasoning = true;
-            maxTokens = 384000;
-          }
-        ];
 
         skills =
           lib.genAttrs [
@@ -272,7 +263,6 @@ in
       # wrapper 设好（见该 package.nix 的 postInstall），上游 HM 模块没有 env
       # 选项，所以剩下的要自己加。
       home.sessionVariables = {
-        PI_OFFLINE = "1";
         WEB_SEARCH_PROVIDER = "searxng";
         SEARXNG_URL = "https://search.lubui.com:8443";
       };
