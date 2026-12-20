@@ -133,6 +133,9 @@
                     qname(full: huyue.lubui.com) -> alidns
                     qname(full: any.lubui.com) -> alidns
                     qname(full: any.home.lubui.com) -> alidns
+                    # lego 的 DNS-01 要查 _acme-challenge.lubui.com 的 SOA/TXT，
+                    # 走 dnsmasq 会被答成 REFUSED，导致 acme 续期失败。
+                    qname(full: _acme-challenge.lubui.com) -> alidns
 
                     # 其余 *.lubui.com 和 *.lan 的 A 记录由 dnsmasq 回答
                     qname(suffix: lubui.com) -> localdns
