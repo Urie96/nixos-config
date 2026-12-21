@@ -1,0 +1,10 @@
+## If you are not Claude Code
+
+This skill was written for Claude Code: it assumes the `claude` CLI, subagent spawning, and `.claude/` conventions. Most of it is harness-independent — the authoring guidance, `scripts/quick_validate.py`, `scripts/package_skill.py`, `scripts/aggregate_benchmark.py`, `scripts/generate_report.py` and `eval-viewer/generate_review.py` need only Python 3 and a filesystem. The eval loop and description optimizer do not. Work out what your harness actually provides before you plan, and adapt rather than assume:
+
+- **No `claude` CLI** — `run_eval.py`, `improve_description.py` and `run_loop.py` all shell out to `claude -p`. Either point that subprocess at your harness' equivalent one-shot command (most agent CLIs have a `-p`/`--print` mode plus a JSON event stream), or skip the scripts and take the no-subagent fallback described in "Claude.ai-specific instructions" above. Do not fake it: if you cannot run the measurement, say you skipped it.
+- **No subagents** — run the test cases yourself, one at a time, and drop the with-skill/without-skill baseline comparison; it is not meaningful when the same context writes the skill and runs it. The human review step compensates. `eval-viewer/generate_review.py --static <out.html>` works without a display.
+- **Trigger detection** — `run_eval.py` decides "triggered" from Claude's `Skill`/`Read` tool-use events, and writes a `.claude/commands/<name>.md` file so the description becomes discoverable in a bare project. In another harness the same signal is "did the agent load this skill, or invoke it, after seeing only its name and description"; if you cannot observe tool calls, ask the user instead of inventing numbers.
+- **Skill locations and invocation** — put the skill where your harness discovers skills, and use its force-load mechanism (if any) when the model fails to pick the skill up on its own.
+
+Whatever you cannot measure, report as not measured. A smaller eval that you actually ran beats a faithful-looking number that came from a different agent.
