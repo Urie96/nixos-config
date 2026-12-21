@@ -13,11 +13,13 @@
 
   perSystem =
     {
+      lib,
       mkSystemManagerConfig,
+      system,
       ...
     }:
-    {
-      legacyPackages.systemConfigs.devbox = mkSystemManagerConfig {
+    let
+      devboxConfig = mkSystemManagerConfig {
         modules =
           (with self.sysModules; [
             # nixpkgs 的 NixOS 模块（gitea / gitea-runner / harmonia / postgresql /
@@ -196,6 +198,20 @@
               }
             )
           ];
+      };
+    in
+    {
+      # 只在 x86_64-linux 暴露：devbox 本来就是 x86_64-linux 的机器，而 system-manager
+      # 在非本机 system 的 perSystem 实例里求值时，Home Manager 拿到的 self' / inputs'
+      # 不是 per-system 视图（它们来自 flake 模块参数），于是任何 `self'.packages.<包>`
+      # 都会报 `attribute 'pi-durable-bot' missing`（devbox 装了 pots）。
+      #
+      # 之前 `legacyPackages.aarch64-linux.systemConfigs.devbox` 就是个求值即报错的
+      # attr：不在 checks 里（checks.nix 只把 system-manager-devbox 挂在 x86_64-linux），
+      # 所以 CI 一直没暴露，只有遍历所有 system 的 nix flake check / 脚本会撞上。
+      # 收口方式和 modules/apps/kexec-image、cloud-vm-image 一致。
+      legacyPackages = lib.optionalAttrs (system == "x86_64-linux") {
+        systemConfigs.devbox = devboxConfig;
       };
     };
 }
