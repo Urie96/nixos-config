@@ -18,9 +18,10 @@
 #                                   /var/lib/desired-state/<机器名>（纯文本 store path），
 #                                   由 cache.lubui.com 静态发出，机器自己拉取并切换
 #                                   （modules/features/pull-deploy.nix）
-#   onSchedule      package-update    每天跑一次 pkgs/updater：有上游更新的包各开一个 PR 到 **daily**
-#                                   （不是 main：daily 上的 push 不跑部署 effect，只有下面那次
-#                                   daily → main 的合入才会切机器，见 daily-merge）
+#   onSchedule      package-update    每天跑一次 pkgs/updater：原地更新 pkgs/ 的包，提交后
+#                                   直接推 **daily**（不是 main：daily 上的 push 不跑部署
+#                                   effect，只有下面那次 daily → main 的合入才会切机器，
+#                                   见 daily-merge）。不走 PR，也就没有按包拆开的构建
 #   onSchedule      flake-update      每周更新 flake.lock 里除 nixpkgs 之外的直接 input，开 PR 到 main
 #   onSchedule      nixpkgs-update    每月更新 flake.lock 里的 nixpkgs，开 PR 到 main
 #                                   （nixpkgs-unstable 每次 bump 都可能构建失败，单独放慢节奏）
@@ -33,10 +34,10 @@
 #     不要加 `nixbot/effects`：本次构建没有任何 effect 条目时它根本不会被上报
 #     （effect_checks.enqueue_checks 在 names 为空时直接 return），而没上报过的
 #     required check 会让 PR 永远停在 "Waiting for status to be reported"。
-#   · **daily** 也要这两条 required checks（package-update 的 PR 目标分支是 daily，
-#     auto-merge 靠它才会等构建绿）。不要勾 "Require branches to be up to date
-#     before merging"：同一天多个 update/<pkg> PR 排队时，前一个合入会让后面的
-#     PR 落后于 daily，勾上会让 auto-merge 永久卡在 "behind"。
+#   · **daily** 不需要 branch protection / required checks：package-update 是直接
+#     push 到 daily 的，不存在「等检查」这一步；daily 上的 push 也不构建（nixbot
+#     只构建默认分支和 PR）。当晚 daily → main 的那个 PR 才是唯一的门。
+#   · 反过来，别给 daily 配 `effects_branches`：那会让每天的更新立刻触发部署。
 { self, ... }:
 let
   pkgs = self.inputs.nixpkgs.legacyPackages.x86_64-linux;
@@ -168,38 +169,39 @@ in
         // mkPull "work-macbook" self.darwinConfigurations.work-macbook.config.system.build.toplevel
         // mkPull "nix-on-droid" self.legacyPackages.aarch64-linux.nixOnDroidConfigurations.default.activationPackage;
 
-      # ── 任务 0：每天更新 pkgs/ 里的包（PR → daily，不触发部署）─────────
+      # ── 任务 0：每天更新 pkgs/ 里的包（原地更新，直接推 daily）───────────
       #
-      # 目标分支是 daily 而不是 main：`onPush.default` 只在**默认分支** push 后跑，
-      # 所以合入 daily 不会切任何机器；这些更新等到每天一次的 daily-merge 合进
-      # main 时才跟着部署。否则每个包的更新 PR 都是一次全机器部署，太重。
+      # 落到 daily 而不是 main：`onPush.default` 只在**默认分支** push 后跑，所以
+      # 这里的每次更新都不会切机器；它们等到每天一次的 daily-merge 合进 main 时
+      # 才跟着部署（否则一个包一次全机器部署，太重）。
       #
-      # 一天只跑一次（16:00 CST），留下足够时间让 PR 在当晚 daily → main 之前收敛。
-      # 分支名是 nightly 合入前的缓冲，所以不能和 daily-merge 抢同一个时段。
+      # 刻意不走 PR：daily 不部署，验证点本来就是当晚 daily → main 的那个 PR，再给
+      # 每个包开一个 PR 只是多 N 次全量构建 + 一套 auto-merge 设置。代价是没有单包
+      # 隔离——某次更新编不过时，当晚的 nightly PR 会红，需要在 daily 上 revert 那一
+      # 行版本号（`git log -1 --stat` 就能看出是哪个包）。
+      #
+      # 一天只跑一次（16:00 CST），离 20:00 UTC 的 daily-merge 还有 12h。
       onSchedule.package-update = {
         # 08:00 UTC = 16:00 CST，距 20:00 UTC 的 daily-merge 还有 12h。
         # 分钟不写，nixbot 按任务名算一个固定的伪随机分钟，避免整点撞车。
         when.hour = [ 8 ];
         outputs.effects.update = mkEffect {
           name = "package-update";
-          # 两次运行同时建 update/<pkg> 分支会互相打架（先是 worktree 冲突，
-          # 再是 git push 非快进），用锁把他们串起来。
+          # 两次运行会互相踩工作区和 git push，用锁串起来。
           lock = "package-update";
-          # 可写克隆（/build/checkout，origin 里带 App token）：updater 的 push
-          # 和 gh pr create 都不需要额外 secret。
+          # 可写克隆（/build/checkout，origin 里带 App token）：commit/push 不需要
+          # 额外 secret。
           checkout = true;
+          # 不需要 secretsMap：这里不建 PR，push 用的是 nixbot 给可写克隆配好的
+          # origin URL（里面已经带了 App token）。
           inputs = [
             pkgs.git
-            pkgs.gh
             pkgs.nix
             updater
           ];
-          secretsMap.token = {
-            type = "GitToken";
-          };
           effectScript = ''
             set -euo pipefail
-            export GH_TOKEN="$(readSecretString token .token)"
+            # 不需要 gh / GH_TOKEN：这里不建 PR，push 走 origin 的 token URL。
             # effect 沙箱里没有系统 nix.conf，flake 相关命令要显式打开。
             export NIX_CONFIG="experimental-features = nix-command flakes"
             cd "$NIXBOT_EFFECT_CHECKOUT"
@@ -208,19 +210,48 @@ in
             git config user.email nixbot@localhost
 
             # 检出是从 nixbot 的 blobless 镜像**本地** clone 出来的，
-            # remote.origin.promisor / partialclonefilter 不会跟过来。updater 要
-            # `git fetch origin daily` 再从 origin/daily 建 worktree，缺 blob 时
-            # git 只打两条「unable to read sha1 file / invalid object」然后**返回
-            # 0**，把文件从索引和工作区删掉（详见本文件 daily-merge 里的长注释）。
-            # 标记成 partial clone 后，缺 blob 会去 origin 按需补拉。
+            # remote.origin.promisor / partialclonefilter 不会跟过来；checkout 一个
+            # 没 materialize 过的 daily 时，git 缺 blob 只打两条「unable to read
+            # sha1 file / invalid object」然后**返回 0**，把文件从索引和工作区删掉
+            # （详见本文件 daily-merge 里的长注释）。标记成 partial clone 后，缺
+            # blob 会去 origin 按需补拉。
             git config remote.origin.promisor true
             git config remote.origin.partialclonefilter blob:none
 
-            # --base daily：PR 目标分支 + update/<pkg> 分支的起点
+            # 必须在 daily 的最新 tip 上改：检出的 HEAD 是默认分支，main 的 tip 不是
+            # daily 的祖先（nightly 以合并提交把 daily 合进 main），直接在它上面
+            # commit 再 push 到 daily 会被拒（非快进）。
+            git fetch --quiet --prune origin
+            git checkout --quiet -B daily "origin/daily"
+            if [ -n "$(git status --porcelain)" ]; then
+              echo "❌ 检出 daily 后工作区不干净，本地对象库可能不全：" >&2
+              git --no-pager status --short >&2
+              exit 1
+            fi
+
             # --all-systems：只发布在 aarch64-darwin 的包（kitty、tinycast）也尝试
             #   更新；nix-update 用「构建固定输出 src」取 hash，会派给 mac-mini。
-            # --auto-merge：required checks 绿了由 GitHub 自己合并。
-            ${lib.getExe updater} --pr --auto-merge --all-systems --base daily
+            # 单个包失败不该让整轮更新白跑，所以放在 if 里（errexit 对条件不生效），
+            # 后面照常提交其余成功的更新。
+            if ! ${lib.getExe updater} --all-systems; then
+              echo "::warning::部分包更新失败（见上面的日志），本轮只提交成功的部分"
+            fi
+
+            git add -A
+            if git diff --cached --quiet; then
+              echo "今天没有上游更新"
+              exit 0
+            fi
+
+            # 提交信息里带上这轮动过的包，方便第二天 nightly PR 红了之后回查/定点 revert。
+            # pipefail 下 grep 没匹配就会让赋值失败、把整个 effect 中断，所以兜一个空值。
+            pkgs_changed=$(
+              git diff --cached --name-only | grep '^pkgs/' | cut -d/ -f2 | sort -u | tr '\n' ' ' || true
+            )
+            git commit --quiet -m "pkgs: 上游更新 $(date -u +%F)" \
+              -m "更新包：''${pkgs_changed:-（未识别）}"
+            git push --quiet origin daily
+            echo "已把 ''${pkgs_changed} 的更新推到 daily"
           '';
         };
       };

@@ -56,16 +56,20 @@ system」（`--all-systems` 时才会去更新别的架构的包）。
 
 ## 更新流水线
 
-- CI（home-server 上的 nixbot）每天 08:00 UTC 跑 `pkgs/updater`：发现有上游更新的包，各开一个
-  `update/<pkg>` 分支 → PR 到 **`daily`** → required checks 绿了自动合并。
-- 目标分支刻意是 `daily` 而不是 `main`：部署 effect 只挂在默认分支的 push 上，所以合进 daily 不会切
-  任何机器；这些更新等到每天一次的 `daily → main` 合入时才跟着部署（见 `modules/ci.nix`）。
-- 本地试：
+- CI（home-server 上的 nixbot）每天 08:00 UTC 跑 `pkgs/updater`：把 `pkgs/` 里有上游更新的包**原地**
+  更新，一个 commit 提交后**直接推 `daily`**，并在提交信息里列出这轮动过的包。
+- 刻意不推 `main`、也不走 PR：部署 effect 只挂在默认分支的 push 上，所以推 daily 不会切任何机器；
+  这些更新等到每天一次的 `daily → main` 合入时才跟着部署（见 `modules/ci.nix`）。不走 PR 是因为
+  daily 本身不部署、验证点本来就是当晚那个 nightly PR，再按包开 PR 只是多 N 次全量构建。
+- 代价：没有单包隔离。某个包更新后编译不过时，当晚的 `daily → main` PR 会红，需要回查
+  `git log -1 --stat` 找到那个包并在 daily 上 revert 那一行版本号。
+- 本地试（在仓库根跑；不带 `--pr` 的默认模式就是原地修改工作区）：
 
   ```bash
   nix run .#updater -- --list                 # 看哪些目录会被更新
   nix run .#updater -- --dry-run -p foo       # 只跑一个包的更新流程（不提交）
-  nix run .#updater -- --pr --base daily -p foo
+  nix run .#updater -- --all-systems          # 就是 CI 跑的那一条
+  nix run .#updater -- --pr --base daily      # 想单独走 PR 时用（CI 不这么做）
   ```
 
 ## 验证
