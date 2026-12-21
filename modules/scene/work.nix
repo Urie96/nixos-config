@@ -65,7 +65,8 @@ let
   #   → devbox 的 /etc/ssh/authorized_keys.d/root 里这条 key 是 `restrict,command=…`
   #     强制命令，只能执行 `set-work-macbook-ip`；
   #   → 脚本读 sshd 设好的 `$SSH_CLIENT`（内核记录的连接源地址，客户端伪造不了），
-  #     原地改写 devbox 的 /etc/hosts 里 `work-macbook` 那一行。
+  #     原地改写 devbox 的 /etc/hosts 里 `work-macbook` 那一行（顺带维护
+  #     `bjev.bytedance.net` 那一行，见下面脚本里的注释）。
   #
   # 于是 `hostName = "work-macbook:2222"` 一直有效：nix daemon 每次连接才解析
   # 主机名，/etc/hosts 变了不需要重启 daemon。
@@ -210,17 +211,26 @@ in
           esac
 
           # 原地改写（cat >），不要 mv：/etc/hosts 的 inode 和权限要保住。
+          #
+          # 这里维护两行，值都是这台 Mac 的 IP：
+          #   work-macbook        devbox 的 nix daemon 连 Mac 上的 builder 用；
+          #   bjev.bytedance.net  devbox 访问这个站点会被服务端按源 IP 拦，绕到 Mac
+          #                       上的 haproxy TCP 透传出去（modules/features/bjev-proxy.nix，
+          #                       所以 Mac 那边必须监听 443，端口写不进这里）。
+          # 注意改的是 **devbox** 的 /etc/hosts；Mac 自己的 hosts 里不能加这一行，
+          # 否则 Mac 上 haproxy 解析上游会绕回自己。
           tmp=$(mktemp)
           trap 'rm -f "$tmp"' EXIT
-          ${pkgs.gnugrep}/bin/grep -v -E '[[:space:]]work-macbook([[:space:]]|$)' /etc/hosts > "$tmp" || true
+          ${pkgs.gnugrep}/bin/grep -v -E '[[:space:]](work-macbook|bjev\.bytedance\.net)([[:space:]]|$)' /etc/hosts > "$tmp" || true
           printf '%s work-macbook\n' "$ip" >> "$tmp"
+          printf '%s bjev.bytedance.net\n' "$ip" >> "$tmp"
 
           if ${pkgs.diffutils}/bin/cmp -s "$tmp" /etc/hosts; then
             exit 0 # 没变就什么都不做，也不会刷新日志
           fi
 
           cat "$tmp" > /etc/hosts
-          echo "work-macbook -> $ip"
+          echo "work-macbook, bjev.bytedance.net -> $ip"
         '')
       ];
     };
