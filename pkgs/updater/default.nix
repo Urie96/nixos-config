@@ -41,7 +41,7 @@ python3.pkgs.buildPythonApplication {
   '';
 
   meta = {
-    description = "Package updater for nur-packages";
+    description = "Package updater for the pkgs/ directory of nixos-config";
     mainProgram = "updater";
   };
 }
