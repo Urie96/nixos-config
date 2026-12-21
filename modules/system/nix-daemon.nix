@@ -1,36 +1,48 @@
+{ self, lib, ... }:
 let
   nixCommon =
     {
       config,
       pkgs,
-      self,
       ...
     }:
     {
       nix.channel.enable = false;
       nix.package = pkgs.nixVersions.latest;
       nix.nixPath = [ "nixpkgs=${self.inputs.nixpkgs}" ];
-      nix.settings.nix-path = "nixpkgs=${self.inputs.nixpkgs}";
 
-      nix.settings.substituters = [
-        "https://cache.lubui.com:8443"
-        "https://mirrors.ustc.edu.cn/nix-channels/store"
-        "https://cache.numtide.com"
-      ];
-      nix.settings.trusted-substituters = [
-        "https://cache.lubui.com:8443"
-        "https://mirrors.ustc.edu.cn/nix-channels/store"
-        "https://cache.numtide.com"
-      ];
-      nix.settings.trusted-public-keys = [
-        # harmonia（cache.lubui.com）的缓存 key：它给 narinfo 签名。
-        "cache.lubui.com-2:tfGYA7ZOj7ubsmDDpe4q5n4jl58lsbtOa0N5QMHt1dY="
-        # 构建签名 key：构建机（home-server / orangepi5plus / mac-mini）的 nix daemon
-        # 用它给本机构建的包签名（模块 modules/system/nix-signing.nix），
-        # home-server 导入这些包、其它机器替用这些路径时都靠它过 require-sigs。
-        "cache.lubui.com-1:sOTVoQUdzu6FAIBD8bqWVWtMRdkr3LSHRMpw4ggKVFA="
-        "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
-      ];
+      nix.settings = {
+        nix-path = "nixpkgs=${self.inputs.nixpkgs}";
+        # store 里内容相同的文件改成硬链接，不做内容去重的话，src 改一行就会产出
+        # 一份逐字节重复的新闭包（例：pi-durable-bot 的 node_modules 一份 515M，
+        # 而且每改一次就多一份）。NixOS / nix-darwin / system-manager 都 import
+        # nixCommon，所以放在这里统一生效；droidModules 不 import 它，不受影响。
+        # 只对之后新加入 store 的路径自动生效，已经存在的重复文件要手动
+        # `sudo nix-store --optimise` 跑一次；代价是入库时多一遍全量文件哈希。
+        auto-optimise-store = true;
+        warn-dirty = false;
+
+        substituters = [
+          "https://cache.lubui.com:8443"
+          "https://mirrors.ustc.edu.cn/nix-channels/store"
+          "https://cache.numtide.com"
+        ];
+        trusted-substituters = [
+          "https://cache.lubui.com:8443"
+          "https://mirrors.ustc.edu.cn/nix-channels/store"
+          "https://cache.numtide.com"
+        ];
+        trusted-public-keys = [
+          # harmonia（cache.lubui.com）的缓存 key：它给 narinfo 签名。
+          "cache.lubui.com-2:tfGYA7ZOj7ubsmDDpe4q5n4jl58lsbtOa0N5QMHt1dY="
+          # 构建签名 key：构建机（home-server / orangepi5plus / mac-mini）的 nix daemon
+          # 用它给本机构建的包签名（模块 modules/system/nix-signing.nix），
+          # home-server 导入这些包、其它机器替用这些路径时都靠它过 require-sigs。
+          "cache.lubui.com-1:sOTVoQUdzu6FAIBD8bqWVWtMRdkr3LSHRMpw4ggKVFA="
+          "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+        ];
+        fallback = lib.mkForce false;
+      };
     };
 in
 {
@@ -52,16 +64,6 @@ in
           "@wheel"
           "root"
         ];
-
-        # 远程 builder（/etc/nix/machines：orangepi5plus=aarch64-linux、
-        # macmini=aarch64-darwin）挂了就让构建直接失败，不要悄悄退回到
-        # 本机编译。本机是 x86_64-linux 且没注册 binfmt，跨架构构建本来就会被
-        # 平台检查挡掉（error: platform mismatch），但同架构的远程 builder 一旦
-        # 加进来，fallback = true 会真的改用本地 CPU。
-        # mkForce：srvos 那边也定义了 fallback，默认值不同就会冲突。
-        fallback = lib.mkForce false;
-        warn-dirty = false;
-        auto-optimise-store = true;
       };
     };
   };
