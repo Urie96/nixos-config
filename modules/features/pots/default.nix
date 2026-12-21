@@ -54,7 +54,15 @@
       pagePort = 36945;
     in
     {
-      hm.imports = [ self.homeModules.pots ];
+      hm = {
+        imports = [ self.homeModules.pots ];
+
+        home.file.".pots/settings.json".text = builtins.toJSON {
+          publicUrl = "https://pots.lubui.com:8443";
+          pagePort = pagePort;
+        };
+      };
+
       # 没登录也要跑：用户 systemd manager 随开机启动。
       users.users.${config.my.mainUser.name}.linger = true;
 
@@ -82,12 +90,6 @@
         };
       };
 
-      # 注意是 hm（home-manager.users.<主用户> 的别名），不是 home：
-      # NixOS 上没有 home.* 选项，写成 home.file 会在求值时报「option home 不存在」。
-      hm.home.file.".pots/settings.json".text = builtins.toJSON {
-        publicUrl = "https://pots.lubui.com:8443";
-        pagePort = pagePort;
-      };
     };
 
   # system-manager 这边只有 devbox：公司内网的开发机，没有域名也没有证书
@@ -117,17 +119,16 @@
       publicUrl = "http://${address}:${toString pagePort}";
     in
     {
-      hm.imports = [ self.homeModules.pots ];
-      # 同上：没登录也要跑。system-manager 的 users 模块会据此生成
-      # linger-users.service（调 loginctl enable-linger，见
-      # upstream/nixpkgs/users-groups.nix），所以不需要手工执行。
-      users.users.${config.my.mainUser.name}.linger = true;
+      hm = {
+        imports = [ self.homeModules.pots ];
 
-      # 和 home-server 一样由 Nix 写 settings.json：publicUrl 定了之后 pots 就
-      # 不再开 Cloudflare Quick Tunnel，页面链接固定用这个地址。
-      hm.home.file.".pots/settings.json".text = builtins.toJSON {
-        inherit publicUrl pagePort;
+        home.file.".pots/settings.json".text = builtins.toJSON {
+          inherit publicUrl pagePort;
+          extensions = [ ./bjev.ts ];
+        };
       };
+
+      users.users.${config.my.mainUser.name}.linger = true;
 
       # 只绑这一个地址：127.0.0.1:${toString pagePort} 由 pots 自己占着，
       # 绑 0.0.0.0 会和它抢同一个端口。
@@ -139,7 +140,16 @@
         # 只能手工 restart 这个 socket。FreeBind 让它在地址尚未出现时
         # 也能绑上，等地址就绪就可用。
         socketConfig.FreeBind = true;
-        wantedBy = [ "sockets.target" ];
+        # sockets.target 只在开机时到一次：system-manager 激活（pull-deploy
+        # 切 generation）只做 daemon-reload、重启变了的 unit，最后
+        # `start system-manager.target`（system-manager-engine 的
+        # activate/services.rs），所以新加的 socket 不会自己被拉起，得手工
+        # `systemctl start`。挂到 system-manager.target 上，每次激活都会拉起它，
+        # 已经 active 时是 no-op；开机仍靠 sockets.target。
+        wantedBy = [
+          "sockets.target"
+          "system-manager.target"
+        ];
       };
 
       systemd.services.pots-public = {
