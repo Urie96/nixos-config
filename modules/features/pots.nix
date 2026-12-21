@@ -13,8 +13,8 @@
 # 之后不要再运行 `pots service install/uninstall`：那会把 HM 的符号链接换成自己写的
 # 普通文件，脱离 Nix 管理。看状态用 `systemctl --user status pots`。
 { self, ... }:
-let
-  homeModule =
+{
+  flake.homeModules.pots =
     {
       config,
       inputs',
@@ -47,16 +47,45 @@ let
         Install.WantedBy = [ "default.target" ];
       };
     };
-in
-{
-  flake.homeModules.pots = homeModule;
 
   flake.nixosModules.pots =
     { config, ... }:
+    let
+      pagePort = 36945;
+    in
     {
       hm.imports = [ self.homeModules.pots ];
       # 没登录也要跑：用户 systemd manager 随开机启动。
       users.users.${config.my.mainUser.name}.linger = true;
+
+      # Pots 页面服务（~/.pots/settings.json 的 pagePort，由 Nix 固定为 ${toString pagePort}）走 nginx 的
+      # 泛域名 https://*.lubui.com:8443。Pots 按 publicUrl 的 host（带 :8443）
+      # 校验 Host / X-Forwarded-Host，所以不能用 recommendedProxySettings
+      # （它传的 Host 不带端口），要像 umami/openlist 那样自己写。
+      services.nginx.virtualHosts."pots.lubui.com" = {
+        addSSL = true;
+        useACMEHost = "lubui.com";
+
+        locations."/" = {
+          proxyPass = "http://127.0.0.1:${toString pagePort}";
+          proxyWebsockets = true;
+          recommendedProxySettings = false;
+          extraConfig = ''
+            proxy_set_header Host $host:$server_port;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Host $host:$server_port;
+            proxy_set_header X-Forwarded-Server $host;
+            proxy_buffering off;
+          '';
+        };
+      };
+
+      home.file.".pots/settings.json".text = builtins.toJSON {
+        publicUrl = "https://pots.lubui.com:8443";
+        pagePort = pagePort;
+      };
     };
 
   flake.sysModules.pots = {

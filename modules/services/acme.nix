@@ -1,3 +1,4 @@
+{ self, ... }:
 {
   flake.nixosModules.acme =
     {
@@ -13,6 +14,9 @@
       packages = self'.packages;
     in
     {
+      # lego 的腾讯云 DNS provider 需要这个补丁：见 modules/overlays/lego。
+      nixpkgs.overlays = [ self.overlays.lego ];
+
       clan.core.vars.generators.tencent_cloud = {
         files.acme_dns_api_env = { };
         prompts.secret_id = { };
