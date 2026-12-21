@@ -195,6 +195,15 @@ in
             "${./extensions/notify.ts}"
           ];
           fullscreenExitOutput = "resume-hint";
+
+          compaction.modelOverrides = {
+            "deepseek/deepseek-flash" = {
+              reserveTokens = 600000;
+            };
+            "minimax-cn/DeepSeek-Flash" = {
+              reserveTokens = 600000;
+            };
+          };
         };
 
         keybindings = {
