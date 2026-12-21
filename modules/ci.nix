@@ -18,8 +18,8 @@
 #                                   /var/lib/desired-state/<机器名>（纯文本 store path），
 #                                   由 cache.lubui.com 静态发出，机器自己拉取并切换
 #                                   （modules/features/pull-deploy.nix）
-#   onSchedule      package-update    每天跑一次 pkgs/updater：原地更新 pkgs/ 的包，提交后
-#                                   直接推 **daily**（不是 main：daily 上的 push 不跑部署
+#   onSchedule      package-update    北京 02:00（18:00 UTC）跑一次 pkgs/updater：原地更新
+#                                   pkgs/ 的包，提交后直接推 **daily**（不是 main：daily 上的 push 不跑部署
 #                                   effect，只有下面那次 daily → main 的合入才会切机器，
 #                                   见 daily-merge）。不走 PR，也就没有按包拆开的构建
 #   onSchedule      flake-update      每周更新 flake.lock 里除 nixpkgs 之外的直接 input，开 PR 到 main
@@ -180,11 +180,13 @@ in
       # 隔离——某次更新编不过时，当晚的 nightly PR 会红，需要在 daily 上 revert 那一
       # 行版本号（`git log -1 --stat` 就能看出是哪个包）。
       #
-      # 一天只跑一次（16:00 CST），离 20:00 UTC 的 daily-merge 还有 12h。
+      # 一天只跑一次（北京 02:00），离同一天凌晨 04:30 的 daily-merge 还有 2.5h：
+      # 足够跑完一轮（updater 是原地改 + 一次 push，不建 PR、不用等构建），又保证
+      # 当天的更新当天就能跟着 nightly 一起进 main。
       onSchedule.package-update = {
-        # 08:00 UTC = 16:00 CST，距 20:00 UTC 的 daily-merge 还有 12h。
-        # 分钟不写，nixbot 按任务名算一个固定的伪随机分钟，避免整点撞车。
-        when.hour = [ 8 ];
+        # 18:00 UTC = 北京 02:00（UTC+8，无夏令时）。nixbot 的 when 一律按 UTC 解。
+        # 分钟不写，nixbot 按任务名算一个固定的伪随机分钟（:36），避免整点撞车。
+        when.hour = [ 18 ];
         outputs.effects.update = mkEffect {
           name = "package-update";
           # 两次运行会互相踩工作区和 git push，用锁串起来。
