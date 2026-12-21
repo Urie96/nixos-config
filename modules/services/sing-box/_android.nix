@@ -10,7 +10,7 @@
 # 之后配置更新由 SFA 轮询；App 里也可以直接添加 Remote profile 填上面的 URL。
 {
   config,
-  inputs',
+  self',
   pkgs,
   utils,
   ...
@@ -19,7 +19,7 @@ let
   # 不再通过 services.sing-box.package 取包：home-server 上 services.sing-box
   # 已经关掉（网关换成了 dae），但订阅要渲染/校验的 profile 仍然是这个
   # alpha 版本的 sing-box，跟手机上 SFA 的行为对齐。
-  sing-box = inputs'.nur-packages.packages.sing-box;
+  sing-box = self'.packages.sing-box;
 
   sing-box-hk = config.clan.core.vars.generators.sing-box-hk.files;
   sing-box-kr = config.clan.core.vars.generators.sing-box-kr.files;

@@ -1,12 +1,12 @@
 {
   flake.nixosModules.llm-api-proxy =
     {
-      inputs',
+      self',
       lib,
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
     in
     {
       systemd.services.llm-api-proxy = {

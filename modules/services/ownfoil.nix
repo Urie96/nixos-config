@@ -1,12 +1,12 @@
 {
   flake.nixosModules.ownfoil =
     {
-      inputs',
+      self',
       lib,
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
 
       # run.py 里把端口写死成 0.0.0.0:8465（HTTP 和 LAN discovery 共用这个端口），
       # 改不了，所以这里只是把同一个数字写一遍给 nginx / firewall 用。
@@ -53,7 +53,7 @@
           Group = "ownfoil";
           Restart = "on-failure";
           RestartSec = "3s";
-          # ownfoil-server 是 nur-packages 里 wrap 出来的入口（gunicorn + 任务
+          # ownfoil-server 是 pkgs/ownfoil 里 wrap 出来的入口（gunicorn + 任务
           # worker pool），不是上游的 `ownfoil <base_dir>`。
           ExecStart = lib.getExe nur.ownfoil;
           StateDirectory = [

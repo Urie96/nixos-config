@@ -1,7 +1,7 @@
 let
   getBasePkgs =
     {
-      inputs',
+      self',
       pkgs,
       ...
     }:
@@ -9,7 +9,7 @@ let
     # 它们由各自 wrapper 导出的 `<class>Modules.<name>` 安装，
     # 在 modules/scene/base.nix、full.nix 里按名字引用。
     # 有 HM 模块的程序（fish、pi、herdr）也不在这里：包由 HM 自己装。
-    (with inputs'.nur-packages.packages; [
+    (with self'.packages; [
       copy
       pick-window
       slim-kitten
@@ -149,11 +149,11 @@ let
   getExtraPkgs =
     {
       pkgs,
-      inputs',
+      self',
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
     in
     with pkgs;
     [
@@ -263,7 +263,7 @@ in
           android-tools
           scrcpy
         ])
-        ++ (with inputs'.nur-packages.packages; [
+        ++ (with self'.packages; [
           mac-ocr
           cliclick
         ]);

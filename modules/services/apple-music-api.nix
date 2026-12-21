@@ -2,11 +2,11 @@
   flake.nixosModules.apple-music-api =
     {
       lib,
-      inputs',
+      self',
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
       port = 8899;
     in
     {

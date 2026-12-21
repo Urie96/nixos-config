@@ -1,5 +1,5 @@
 {
-  inputs,
+  self,
   ...
 }:
 {
@@ -25,7 +25,10 @@
       config = {
         package =
           lib.mkDefault
-            inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}.hacbrewpacklz;
+            # 上游包在 modules/packages.nix 的包集里；wrapper 自己又被
+            # `wrappers.packages.hacbrewpacklz = true` 从 packages.<system> 摘掉，
+            # 所以这里取 legacyPackages（完整 attrset）最直接。
+            self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.hacbrewpacklz;
 
         # 不能用 wlib 的 `flags`：flags 是前置参数，而 hacbrewpacklz 只把 args[0] 当子命令
         # （verify / details / look / compress…），见 Program.Run 的分派。前置换来的是

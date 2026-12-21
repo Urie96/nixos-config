@@ -158,7 +158,7 @@ in
       ...
     }:
     let
-      nur = self.inputs.nur-packages.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+      nur = self.legacyPackages.${pkgs.stdenv.hostPlatform.system};
     in
     {
       imports = [ homeModule ];
@@ -195,6 +195,15 @@ in
             "${./extensions/notify.ts}"
           ];
           fullscreenExitOutput = "resume-hint";
+
+          compaction.modelOverrides = {
+            "deepseek/deepseek-flash" = {
+              reserveTokens = 600000;
+            };
+            "minimax-cn/DeepSeek-Flash" = {
+              reserveTokens = 600000;
+            };
+          };
         };
 
         keybindings = {

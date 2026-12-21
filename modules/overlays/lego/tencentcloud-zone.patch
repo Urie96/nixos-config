@@ -1,0 +1,65 @@
+diff --git a/providers/dns/tencentcloud/tencentcloud.go b/providers/dns/tencentcloud/tencentcloud.go
+index 339cf21..e1c33b9 100644
+--- a/providers/dns/tencentcloud/tencentcloud.go
++++ b/providers/dns/tencentcloud/tencentcloud.go
+@@ -160,6 +160,10 @@ func (d *DNSProvider) CleanUp(ctx context.Context, domain, token, keyAuth string
+ 	}
+ 
+ 	for _, record := range records {
++		if record.Value == nil || *record.Value != info.Value {
++			continue
++		}
++
+ 		request := dnspod.NewDeleteRecordRequest()
+ 		request.Domain = zone.Name
+ 		request.DomainId = zone.DomainId
+diff --git a/providers/dns/tencentcloud/wrapper.go b/providers/dns/tencentcloud/wrapper.go
+index 76fc3fe..63c6171 100644
+--- a/providers/dns/tencentcloud/wrapper.go
++++ b/providers/dns/tencentcloud/wrapper.go
+@@ -4,6 +4,7 @@ import (
+ 	"context"
+ 	"errors"
+ 	"fmt"
++	"strings"
+ 
+ 	"github.com/go-acme/lego/v5/challenge/dns01"
+ 	dnspod "github.com/go-acme/tencentclouddnspod/v20210323"
+@@ -31,22 +32,28 @@ func (d *DNSProvider) getHostedZone(ctx context.Context, domain string) (*dnspod
+ 		request.Offset = new(int64(len(domains)))
+ 	}
+ 
+-	authZone, err := dns01.DefaultClient().FindZoneByFqdn(ctx, domain)
+-	if err != nil {
+-		return nil, fmt.Errorf("could not find zone: %w", err)
+-	}
+-
++	// Pick the longest zone from the account that is a parent of domain.
++	// FindZoneByFqdn does not work when the zone apex itself is a CNAME
++	// (for example when the apex points at a CDN): the SOA query returns the
++	// CNAME chain, and the lookup walks up to the TLD.
+ 	var hostedZone *dnspod.DomainListItem
+ 
++	name := dns01.UnFqdn(domain)
++
+ 	for _, zone := range domains {
+-		unfqdn := dns01.UnFqdn(authZone)
+-		if *zone.Name == unfqdn || *zone.Punycode == unfqdn {
+-			hostedZone = zone
++		for _, candidate := range []string{*zone.Name, *zone.Punycode} {
++			if name != candidate && !strings.HasSuffix(name, "."+candidate) {
++				continue
++			}
++
++			if hostedZone == nil || len(candidate) > len(*hostedZone.Name) {
++				hostedZone = zone
++			}
+ 		}
+ 	}
+ 
+ 	if hostedZone == nil {
+-		return nil, fmt.Errorf("zone %s not found in dnspod for domain %s", authZone, domain)
++		return nil, fmt.Errorf("zone %s not found in dnspod for domain %s", name, domain)
+ 	}
+ 
+ 	return hostedZone, nil

@@ -196,7 +196,7 @@
         # （实测 drvPath 与 stock 完全相同）。OCR 走 extraPythonPackages 注入。
         #
         # 想换回 NUR 那个「paperless_ai 依赖打空壳」的精简版，就写
-        #   package = self.inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}.paperless;
+        #   package = self.packages.${pkgs.stdenv.hostPlatform.system}.paperless;
         # 代价是 paperless-ngx 本地重建；省下的是 AI 那套 embedding 依赖
         # （torch 等约 3.4 GiB），现在这些全部来自缓存。
         extraPythonPackages = ps: [ (rapidocrPlugin ps) ];

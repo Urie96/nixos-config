@@ -32,7 +32,7 @@
         # Switch 游戏文件处理工具；prod.keys 路径在模块里写死
         hacbrewpacklz
         fail2ban
-        pots
+        pots-home
       ];
 
       my.mainUser.name = "urie";

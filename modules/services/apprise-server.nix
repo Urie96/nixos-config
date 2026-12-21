@@ -3,13 +3,13 @@
     {
       pkgs,
       lib,
-      inputs',
+      self',
       ...
     }:
     let
       yamlFormat = pkgs.formats.yaml { };
 
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
     in
     {
       systemd.services.apprise-server = {

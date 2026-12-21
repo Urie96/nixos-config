@@ -2,12 +2,12 @@
   flake.nixosModules.kosync =
     {
       pkgs,
-      inputs',
+      self',
       lib,
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
       port = 3114;
     in
     {

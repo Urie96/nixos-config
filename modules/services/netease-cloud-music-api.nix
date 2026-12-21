@@ -1,11 +1,11 @@
 {
   flake.nixosModules.netease-cloud-music-api =
     {
-      inputs',
+      self',
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
     in
     {
       systemd.services.netease-cloud-music-api = {

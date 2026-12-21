@@ -2,15 +2,15 @@
   flake.nixosModules.yt-dlp-web-ui =
     {
       config,
-      inputs',
+      self',
       lib,
       pkgs,
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
 
-      # 包布局见 nur-packages:pkgs/yt-dlp-web-ui/default.nix —— 单二进制，只提供
+      # 包布局见 pkgs/yt-dlp-web-ui/default.nix —— 单二进制，只提供
       # API（静态文件服务在精简时删掉了），前端是 $out/share/public 里的静态站点，
       # 由 nginx 托管。wrapper 已经把 yt-dlp / ffmpeg / deno 放进 PATH，所以这里
       # 不用再包一层，配置里的 downloader_path / js_runtime_path 直接写命令名。

@@ -2,13 +2,13 @@
   flake.nixosModules.tgdl =
     {
       config,
-      inputs',
+      self',
       lib,
       pkgs,
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
 
       user = "tgdl";
       stateDir = "/var/lib/tgdl";

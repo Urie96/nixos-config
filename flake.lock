@@ -711,19 +711,6 @@
         "url": "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst"
       }
     },
-    "nixpkgs_2": {
-      "locked": {
-        "lastModified": 1796288735,
-        "narHash": "sha256-kTFKIqEYYC5XSV9vsMic8DpG/0cu+c0KPrglSt/AA0E=",
-        "rev": "dd3cfcafd3168dacca0c76edcb40f60247041ade",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixexprs.tar.zst"
-      },
-      "original": {
-        "type": "tarball",
-        "url": "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst"
-      }
-    },
     "nmd": {
       "inputs": {
         "nixpkgs": [
@@ -760,27 +747,6 @@
         "owner": "rycee",
         "repo": "nmt",
         "type": "gitlab"
-      }
-    },
-    "nur-packages": {
-      "inputs": {
-        "nixbot": [
-          "nixbot"
-        ],
-        "nixpkgs": "nixpkgs_2"
-      },
-      "locked": {
-        "lastModified": 1797779789,
-        "narHash": "sha256-OI7g/UhyUMNoDNUE6BejWoZSYe1crowsCo/lUBnwn+E=",
-        "owner": "Urie96",
-        "repo": "nur-packages",
-        "rev": "3d10dd59c35fce99554c292093fa9a942d653f44",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Urie96",
-        "repo": "nur-packages",
-        "type": "github"
       }
     },
     "pre-commit-hooks-nix": {
@@ -836,7 +802,6 @@
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs",
         "nixpkgs-stable": "nixpkgs-stable",
-        "nur-packages": "nur-packages",
         "sops-nix": "sops-nix",
         "srvos": "srvos",
         "strace-macos": "strace-macos",

@@ -9,13 +9,13 @@
   config,
   lib,
   pkgs,
-  inputs',
+  self',
   ...
 }:
 {
   services.sing-box =
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
 
       sing-box-hk = config.clan.core.vars.generators.sing-box-hk.files;
       sing-box-kr = config.clan.core.vars.generators.sing-box-kr.files;

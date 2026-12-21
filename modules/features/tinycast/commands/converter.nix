@@ -7,7 +7,7 @@
     }:
     let
       system = pkgs.stdenv.hostPlatform.system;
-      nur = self.inputs.nur-packages.packages.${system} // self.packages.${system};
+      nur = self.packages.${system};
 
       opt = name: {
         inherit name;

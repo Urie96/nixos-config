@@ -1,12 +1,12 @@
 {
   flake.darwinModules.skhd =
-    { inputs', ... }:
+    { self', ... }:
     {
 
       services = {
         skhd = {
           enable = true;
-          package = inputs'.nur-packages.packages.skhd-zig;
+          package = self'.packages.skhd-zig;
           skhdConfig = ''
             .shell "/run/current-system/sw/bin/bash"
 

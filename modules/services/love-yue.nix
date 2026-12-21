@@ -1,8 +1,8 @@
 {
   flake.nixosModules.love-yue =
-    { inputs', ... }:
+    { self', ... }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
     in
     {
       services.nginx.virtualHosts."huyue-src.lubui.com" = {

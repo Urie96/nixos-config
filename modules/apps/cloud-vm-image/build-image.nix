@@ -61,12 +61,18 @@
       };
     in
     {
-      # diskoImagesScript 的 out 本身就是可执行脚本（不按 bin/ 布局），
-      # 所以这里给 program 传它的 store path，而不是直接给 derivation。
-      apps.build-cloud-vm-image = {
-        type = "app";
-        meta.description = "构建 x86_64 云主机镜像（disko raw 镜像，用于腾讯云/阿里云等 VPS）";
-        program = "${x86_bootstrap.config.system.build.diskoImagesScript}";
+      # 只对 x86_64-linux 暴露：这个镜像的用途就是往腾讯云/阿里云的 x86 VPS 上装
+      # NixOS，而里面那条 disko/vmTools 链是 linux 专属的（eval 就会去取 parted）。
+      # 不过滤的话 `nix flake check --all-systems` 会在 aarch64-darwin 的
+      # apps.build-cloud-vm-image 上直接报错，整个 check 跑不下去。
+      apps = lib.optionalAttrs (system == "x86_64-linux") {
+        # diskoImagesScript 的 out 本身就是可执行脚本（不按 bin/ 布局），
+        # 所以这里给 program 传它的 store path，而不是直接给 derivation。
+        build-cloud-vm-image = {
+          type = "app";
+          meta.description = "构建 x86_64 云主机镜像（disko raw 镜像，用于腾讯云/阿里云等 VPS）";
+          program = "${x86_bootstrap.config.system.build.diskoImagesScript}";
+        };
       };
     };
 }
