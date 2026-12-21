@@ -45,7 +45,7 @@
     let
       cfg = config.programs.tinycast;
 
-      nur = inputs'.nur-packages.packages // self'.packages;
+      nur = self'.packages;
 
       # copyApps（stateVersion ≥ 25.11 的默认）把 bundle 原样拷到这里；自动重启时用它定位。
       appPath = "${config.home.homeDirectory}/${config.targets.darwin.copyApps.directory}/Tinycast.app";

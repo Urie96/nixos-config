@@ -2,11 +2,11 @@
   flake.nixosModules.xiaozhi-server-rs =
     {
       config,
-      inputs',
+      self',
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
     in
     {
       clan.core.vars.generators.xiaozhi-server-rs = {

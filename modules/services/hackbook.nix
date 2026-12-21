@@ -2,11 +2,11 @@
   flake.nixosModules.hackbook =
     {
       config,
-      inputs',
+      self',
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
     in
     {
       systemd.services.hackbook = {

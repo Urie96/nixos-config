@@ -1,4 +1,4 @@
-{ inputs, ... }:
+{ inputs, self, ... }:
 {
   flake.wrappers.neovim =
     {
@@ -9,15 +9,15 @@
       ...
     }:
     let
-      flatnvim = inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}.flatnvim;
+      flatnvim = self.packages.${pkgs.stdenv.hostPlatform.system}.flatnvim;
 
-      # 自己维护的 neovim 插件（nur-packages 里用 vimUtils.buildVimPlugin 打出来的）。
+      # 自己维护的 neovim 插件（pkgs/ 里用 vimUtils.buildVimPlugin 打出来的）。
       # 直接进 packdir 的 start 目录由 wrapper 生成 rtp，所以不要在 lua 里再
       # vim.pack.add 一遍——那会从 GitHub 拉第二份副本，且启动时去网络同步。
       # 放 start（而不是 specs.lazy）是因为 courier 依赖 ftdetect/ftplugin，
       # clipreview 的键位/命令在 plugin/ 下，都需要启动时进 rtp。
-      courier-nvim = inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}.courier-nvim;
-      clipreview-nvim = inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}.clipreview-nvim;
+      courier-nvim = self.packages.${pkgs.stdenv.hostPlatform.system}.courier-nvim;
+      clipreview-nvim = self.packages.${pkgs.stdenv.hostPlatform.system}.clipreview-nvim;
 
       # nvim-dap 源码改为从 GitHub 镜像获取(作者在 codeberg/github 同步推送, rev 一致),
       # 避免 Codeberg 对本机出口 IP 限流导致 fetch 失败。

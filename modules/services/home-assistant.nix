@@ -1,11 +1,11 @@
 {
   flake.nixosModules.home-assistant =
     {
-      inputs',
+      self',
       ...
     }:
     let
-      nur = inputs'.nur-packages.legacyPackages;
+      nur = self'.legacyPackages;
       # HA 实体用 nur 的 nixpkgs（26.11）里的 home-assistant，和
       # nur.hass-sonoff-lan / nur.hass-volc-tts（pkgs/hass-*/，各自用
       # fetchFromGitHub pin，nix-update 自动跟进）同一个 nixpkgs。具体要哪些集成是这台机器的选择，所以 override 放在这里：

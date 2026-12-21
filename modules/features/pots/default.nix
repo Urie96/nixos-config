@@ -1,9 +1,9 @@
-# Pots（pi-durable-bot）网关：主用户的 systemd 用户服务，包来自 nur-packages。
+# Pots（pi-durable-bot）网关：主用户的 systemd 用户服务，包来自 pkgs/pi-durable-bot（nixpkgs-stable 构建）。
 #
 # 以前这个 unit 由 `pots service install` 自己写进 ~/.config/systemd/user/pots.service，
 # ExecStart 里写死了当时解析出的 node 和 pnpm store 路径（带版本号），升级 pots 或
 # node 后路径就旧了。这里改由 Home Manager 生成同名 unit：
-#   · ExecStart 指向 nur-packages 的 store 路径，随 flake.lock 里的 nur-packages 升级；
+#   · ExecStart 指向 pkgs/pi-durable-bot 的 store 路径，随包更新（package-update PR）变化；
 #   · HM 生成的是 ~/.config/systemd/user/pots.service 的符号链接，正好接替旧文件
 #     （backupFileExtension 会把旧文件挪成 .backup），不用手工 `pots service uninstall`；
 #   · 包路径变了 unit 内容就变，HM 激活时的 sd-switch 会重启它；
@@ -17,11 +17,11 @@
   flake.homeModules.pots =
     {
       config,
-      inputs',
+      self',
       ...
     }:
     let
-      pots = inputs'.nur-packages.packages.pi-durable-bot;
+      pots = self'.packages.pi-durable-bot;
     in
     {
       # CLI（pots chat / status / logs）也装进 home profile。

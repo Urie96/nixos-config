@@ -84,9 +84,9 @@ in
   # 每台 Mac 上 `sudo mv /etc/fonts /etc/fonts.before-nix-darwin`，否则 nix-darwin 的
   # activation 会 exit 2（/etc 里出现了它不认识的目录）。
   flake.darwinModules.font =
-    { pkgs, inputs', ... }:
+    { pkgs, self', ... }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
 
       macosFontDirs = pkgs.runCommand "macos-font-dirs" { } ''
         mkdir -p $out/etc/fonts/conf.d

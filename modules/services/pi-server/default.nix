@@ -3,11 +3,11 @@
     {
       pkgs,
       config,
-      inputs',
+      self',
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
 
       mcporter = pkgs.writeShellScriptBin "mcporter" ''
         exec ${pkgs.mcporter}/bin/mcporter --config ${./mcporter.json} "$@"

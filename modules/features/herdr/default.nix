@@ -15,17 +15,17 @@ let
       config,
       lib,
       pkgs,
-      inputs',
+      self',
       ...
     }:
     let
       cfg = config.programs.herdr;
 
-      # nur-packages 里的 herdr-reviewr：包根目录就是插件根（herdr-plugin.toml +
+      # pkgs/herdr-reviewr：包根目录就是插件根（herdr-plugin.toml +
       # bin/herdr-reviewr），和 `herdr plugin link` 期望的目录结构一致，所以既能
       # 直接注册进注册表，也能单独跑（`herdr-reviewr ~/some/repo`，此时只有 Send
       # 和 last-turn 两个依赖 herdr 的功能不可用）。
-      herdrReviewr = inputs'.nur-packages.packages.herdr-reviewr;
+      herdrReviewr = self'.packages.herdr-reviewr;
 
       # 两个插件包的根目录都有 herdr-plugin.toml，而 home-manager 的
       # buildEnv 不允许同一个子路径来自两个 store 路径（直接一起放进

@@ -4,14 +4,14 @@
   clan.machines.work-macbook =
     {
       config,
-      inputs',
+      self',
       lib,
       self,
       pkgs,
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
     in
     {
       imports = with self.darwinModules; [

@@ -158,7 +158,7 @@ in
       ...
     }:
     let
-      nur = self.inputs.nur-packages.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+      nur = self.legacyPackages.${pkgs.stdenv.hostPlatform.system};
     in
     {
       imports = [ homeModule ];

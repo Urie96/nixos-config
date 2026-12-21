@@ -2,15 +2,15 @@
   flake.nixosModules.music-tag-web =
     {
       config,
-      inputs',
+      self',
       lib,
       pkgs,
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
+      nur = self'.packages;
 
-      # 包布局见 nur-packages:pkgs/music-tag-web/default.nix —— 后端是单二进制
+      # 包布局见 pkgs/music-tag-web/default.nix —— 后端是单二进制
       # `mtw`（无运行时依赖），前端是静态站点在 $out/share/public，由 nginx 托管。
       pkg = nur.music-tag-web;
 

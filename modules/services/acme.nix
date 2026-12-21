@@ -10,7 +10,6 @@
       ...
     }:
     let
-      nur = inputs'.nur-packages.packages;
       packages = self'.packages;
     in
     {
@@ -52,7 +51,7 @@
           # validMinDays = 90; # for test renew
           postRun = ''
             echo "SSL 证书更新成功"
-            DOMAIN_KEYWORD=lubui.com CERT_PRIVATE_KEY="$(cat key.pem)" CERT_PUBLIC_KEY="$(cat fullchain.pem)" ${nur.tencent-cloud-update-ssl}/bin/tencent_cloud_update_ssl
+            DOMAIN_KEYWORD=lubui.com CERT_PRIVATE_KEY="$(cat key.pem)" CERT_PUBLIC_KEY="$(cat fullchain.pem)" ${packages.tencent-cloud-update-ssl}/bin/tencent_cloud_update_ssl
             ${lib.getExe packages.notify-me} -t "SSL自动更新" "lubui.com证书已自动更新"
           '';
         };

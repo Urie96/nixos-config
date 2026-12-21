@@ -28,7 +28,7 @@
             hash = "sha256-mWT0yF2iG9+gYEuNiffpM93POlBqY+QKdFh5jSAxYls=";
           };
           mkOfficialPlugin = name: "${officialPlugins}/${name}.yazi";
-          nur = self.inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system};
+          nur = self.packages.${pkgs.stdenv.hostPlatform.system};
         in
         {
           zoom = mkOfficialPlugin "zoom";
