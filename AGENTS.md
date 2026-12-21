@@ -9,6 +9,7 @@
 - 可复用配置按用途放在 `modules/` 的子目录里（`common`、`system`、`services`、`features`、`home`、`desktop`、`apps`、`wrappers`、`overlays`），导出成 `flake.<class>Modules.<name>`（如 `flake.nixosModules.common`），再由 `modules/{base,full,server,selfhost}.nix` 组合成机器导入的 module 集合。
 - 只有 Home Manager 实现的 feature 也放 `modules/features/`，并在同一文件里导出四个系统级入口（`nixosModules` / `darwinModules` / `sysModules` / `droidModules`，内容都是 `hm.imports = [ self.homeModules.<name> ]`；macOS 专属的只导出 `darwinModules`）。场景/机器文件只 import 系统级那一个（`imports = with self.nixosModules; [ herdr ]`），不直接写 `hm.imports = [ self.homeModules.x ]`；`modules/home/` 只留 Home Manager 的接线（`home.nix`、`seed.nix`）。
 - `modules/options/` 声明自定义的 flake 输出；`modules/machines/{nix-on-droid,devbox}.nix` 用 `perSystem` 定义非 clan 目标（nix-on-droid、system-manager）。
+- 自己维护的包在仓库根的 `pkgs/<name>/`（由 `pkgs/default.nix` 汇总，`modules/packages.nix` 导出成 `flake.packages.<system>.<name>`，用 `nixpkgs-stable` 构建）。**不要**把包定义放进 `modules/`：`import-tree` 会把那里的每个 `.nix` 当 flake 模块导入。
 
 当前主要机器：
 
@@ -26,6 +27,10 @@
 ## 添加或修改 wrapper
 
 先读 [`docs/wrappers.md`](docs/wrappers.md)（目录布局、步骤、通用坑）。要点：`modules/wrappers/` 下的包由 nix-wrapper-modules 包装，导出 `flake.wrappers.<name>`，用 `nix build .#<name>` 验证；最外层必须有「外壳」（缺了会报 `infinite recursion` 且指向 `wlib`）；新文件先 `git add` 才进 flake 源（否则报 `does not provide attribute`）。
+
+## 添加或修改包
+
+先读 [`docs/packages.md`](docs/packages.md)（目录布局、更新流水线、平台与命名约束）。要点：包在 `pkgs/<name>/default.nix`，目录名必须等于 attr 名（`pkgs/updater` 与 `nix-update` 都靠这个对应关系）；统一用 `nixpkgs-stable` 构建；新目录先 `git add` 才进 flake 源，用 `nix build .#<name>` 验证。
 
 ## 部署和验证规则
 
