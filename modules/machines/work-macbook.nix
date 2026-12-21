@@ -30,7 +30,8 @@
         # cache.lubui.com 上的 desired-state 清单、比较、拉闭包并激活。
         pull-deploy
         # 开发机直连 bjev.bytedance.net 被服务端按源 IP 拦，这台 Mac 的源 IP 是
-        # 放行的，所以在 80/443 上起 haproxy 给它做 TCP 透传（详见该文件头部）。
+        # 放行的，所以在 8443 上起 haproxy 给它做 TCP 透传（80/443 入站被网络拦，
+        # 详见该文件头部）。
         bjev-proxy
       ];
 

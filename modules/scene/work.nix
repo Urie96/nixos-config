@@ -215,8 +215,9 @@ in
           # 这里维护两行，值都是这台 Mac 的 IP：
           #   work-macbook        devbox 的 nix daemon 连 Mac 上的 builder 用；
           #   bjev.bytedance.net  devbox 访问这个站点会被服务端按源 IP 拦，绕到 Mac
-          #                       上的 haproxy TCP 透传出去（modules/features/bjev-proxy.nix，
-          #                       所以 Mac 那边必须监听 443，端口写不进这里）。
+          #                       上 haproxy 的 8443 端口 TCP 透传出去
+          #                       （modules/features/bjev-proxy.nix；入口端口定义在那边的
+          #                       listenPort，两边要一致）。
           # 注意改的是 **devbox** 的 /etc/hosts；Mac 自己的 hosts 里不能加这一行，
           # 否则 Mac 上 haproxy 解析上游会绕回自己。
           tmp=$(mktemp)
