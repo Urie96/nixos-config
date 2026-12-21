@@ -47,6 +47,7 @@
             # 记忆服务（hindsight-api + postgres 里的 pgvector 库，见
             # modules/services/hindsight.nix）：只监听 127.0.0.1:8888。
             hindsight
+            pots-work
           ])
           ++ [
             (
@@ -108,6 +109,15 @@
                   set -gx https_proxy ${proxy}
                   set -gx no_proxy ${no_proxy}
                 '';
+                # pots 要访问外网（模型 API 等），devbox 没有直连出口，和
+                # gitea-runner-work 一样走内网代理；no_proxy 里那几项是内网域名，
+                # 不能走代理。
+                hm.systemd.user.services.pots.Service.Environment = [
+                  "http_proxy=${proxy}"
+                  "https_proxy=${proxy}"
+                  "no_proxy=${no_proxy}"
+                ];
+
                 hm.programs.ssh.settings."code.byted.org" = {
                   IdentityFile = "~/.ssh/id_ed25519";
                   IdentitiesOnly = "yes";

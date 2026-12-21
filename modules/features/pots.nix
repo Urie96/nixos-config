@@ -48,7 +48,7 @@
       };
     };
 
-  flake.nixosModules.pots =
+  flake.nixosModules.pots-home =
     { config, ... }:
     let
       pagePort = 36945;
@@ -82,14 +82,81 @@
         };
       };
 
-      home.file.".pots/settings.json".text = builtins.toJSON {
+      # 注意是 hm（home-manager.users.<主用户> 的别名），不是 home：
+      # NixOS 上没有 home.* 选项，写成 home.file 会在求值时报「option home 不存在」。
+      hm.home.file.".pots/settings.json".text = builtins.toJSON {
         publicUrl = "https://pots.lubui.com:8443";
         pagePort = pagePort;
       };
     };
 
-  flake.sysModules.pots = {
-    hm.imports = [ self.homeModules.pots ];
-  };
+  # system-manager 这边只有 devbox：公司内网的开发机，没有域名也没有证书
+  # （也不在公网），所以页面地址直接用它的内网 IP，按「当公网地址」对待：
+  #
+  #   http://10.37.107.28:36945
+  #
+  # pots 的页面服务写死了只听 127.0.0.1（见 pi-durable-bot 的 pages/host.js），
+  # 所以在前面加一层纯 TCP 转发：systemd socket 占住 <地址>:<pagePort>，
+  # systemd-socket-proxyd 把连接原样转给 127.0.0.1:<pagePort>。走 TCP 而不是
+  # nginx 是因为不需要改写头部：Host / Upgrade 原样透传，pots 的 Host / Origin
+  # 同源校验和桌面端 WebSocket 都照旧（home-server 那边用 nginx 是为了终止
+  # TLS，这里没有证书）。
+  flake.sysModules.pots-work =
+    {
+      config,
+      ...
+    }:
+    let
+      pagePort = 36945;
+      # 公司内网的固定地址，直接写死（不会变，不做自动探测）。
+      address = "10.37.107.28";
+      # 注意 publicUrl 是明文 http：pots 把它当「前面有反向代理终止了 TLS」，
+      # 于是不再开 Quick Tunnel，链接全部按 public 生成，setup / login / secret
+      # 页（粘贴 API key）都跑在公司内网的明文上。这里接受这个代价，因为它只有
+      # 内网 IP、没证书；换成域名 + 证书后应该同时改成 https 并启用 nginx 终止 TLS。
+      publicUrl = "http://${address}:${toString pagePort}";
+    in
+    {
+      hm.imports = [ self.homeModules.pots ];
+      # 同上：没登录也要跑。system-manager 的 users 模块会据此生成
+      # linger-users.service（调 loginctl enable-linger，见
+      # upstream/nixpkgs/users-groups.nix），所以不需要手工执行。
+      users.users.${config.my.mainUser.name}.linger = true;
+
+      # 和 home-server 一样由 Nix 写 settings.json：publicUrl 定了之后 pots 就
+      # 不再开 Cloudflare Quick Tunnel，页面链接固定用这个地址。
+      hm.home.file.".pots/settings.json".text = builtins.toJSON {
+        inherit publicUrl pagePort;
+      };
+
+      # 只绑这一个地址：127.0.0.1:${toString pagePort} 由 pots 自己占着，
+      # 绑 0.0.0.0 会和它抢同一个端口。
+      systemd.sockets.pots-public = {
+        listenStreams = [ "${address}:${toString pagePort}" ];
+        # 地址写死了，而 systemd 在地址贴到网卡之前 bind 会直接失败
+        # （"Cannot assign requested address"，unit 进 failed），且
+        # wantedBy = sockets.target 不会重试，之后页面就再也连不上，
+        # 只能手工 restart 这个 socket。FreeBind 让它在地址尚未出现时
+        # 也能绑上，等地址就绪就可用。
+        socketConfig.FreeBind = true;
+        wantedBy = [ "sockets.target" ];
+      };
+
+      systemd.services.pots-public = {
+        description = "Forward the pots page server to the company LAN (${publicUrl})";
+        # 同名的 .socket 会把监听套接字交给这个 service（socket-proxyd 的
+        # 标准用法：Accept=no，一个实例处理全部连接）。
+        requires = [ "pots-public.socket" ];
+        # 只连 127.0.0.1:pagePort，pots 还没起来时连接会被 reset：等它起来
+        # 再转发，第一次访问就不会白失败一次。proxyd 自己挂掉不用 Restart，
+        # 新连接会让 socket 把它重新拉起。
+        wants = [ "pots.service" ];
+        after = [
+          "pots-public.socket"
+          "pots.service"
+        ];
+        serviceConfig.ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd 127.0.0.1:${toString pagePort}";
+      };
+    };
 
 }
