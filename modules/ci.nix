@@ -18,6 +18,9 @@
 #                                   /var/lib/desired-state/<机器名>（纯文本 store path），
 #                                   由 cache.lubui.com 静态发出，机器自己拉取并切换
 #                                   （modules/features/pull-deploy.nix）
+#   onSchedule      package-update    每天跑一次 pkgs/updater：有上游更新的包各开一个 PR 到 **daily**
+#                                   （不是 main：daily 上的 push 不跑部署 effect，只有下面那次
+#                                   daily → main 的合入才会切机器，见 daily-merge）
 #   onSchedule      flake-update      每周更新 flake.lock 里除 nixpkgs 之外的直接 input，开 PR 到 main
 #   onSchedule      nixpkgs-update    每月更新 flake.lock 里的 nixpkgs，开 PR 到 main
 #                                   （nixpkgs-unstable 每次 bump 都可能构建失败，单独放慢节奏）
@@ -30,6 +33,10 @@
 #     不要加 `nixbot/effects`：本次构建没有任何 effect 条目时它根本不会被上报
 #     （effect_checks.enqueue_checks 在 names 为空时直接 return），而没上报过的
 #     required check 会让 PR 永远停在 "Waiting for status to be reported"。
+#   · **daily** 也要这两条 required checks（package-update 的 PR 目标分支是 daily，
+#     auto-merge 靠它才会等构建绿）。不要勾 "Require branches to be up to date
+#     before merging"：同一天多个 update/<pkg> PR 排队时，前一个合入会让后面的
+#     PR 落后于 daily，勾上会让 auto-merge 永久卡在 "behind"。
 { self, ... }:
 let
   pkgs = self.inputs.nixpkgs.legacyPackages.x86_64-linux;
@@ -41,6 +48,10 @@ let
     runNixDarwin
     runNixOS
     ;
+
+  # pkgs/updater：nur-packages 搬过来时一起搬进来的包更新器，扫 pkgs/ 下每个带
+  # `nix-update-args` 或 `update.py` 的目录。
+  updater = self.packages.x86_64-linux.updater;
 
   # 目标地址覆盖：home-server 就是这个 effect 的宿主，走公网域名（NAT 回环）
   # 不如直接打本机回环可靠。
@@ -156,6 +167,63 @@ in
         // mkPull "devbox" self.legacyPackages.x86_64-linux.systemConfigs.devbox
         // mkPull "work-macbook" self.darwinConfigurations.work-macbook.config.system.build.toplevel
         // mkPull "nix-on-droid" self.legacyPackages.aarch64-linux.nixOnDroidConfigurations.default.activationPackage;
+
+      # ── 任务 0：每天更新 pkgs/ 里的包（PR → daily，不触发部署）─────────
+      #
+      # 目标分支是 daily 而不是 main：`onPush.default` 只在**默认分支** push 后跑，
+      # 所以合入 daily 不会切任何机器；这些更新等到每天一次的 daily-merge 合进
+      # main 时才跟着部署。否则每个包的更新 PR 都是一次全机器部署，太重。
+      #
+      # 一天只跑一次（16:00 CST），留下足够时间让 PR 在当晚 daily → main 之前收敛。
+      # 分支名是 nightly 合入前的缓冲，所以不能和 daily-merge 抢同一个时段。
+      onSchedule.package-update = {
+        # 08:00 UTC = 16:00 CST，距 20:00 UTC 的 daily-merge 还有 12h。
+        # 分钟不写，nixbot 按任务名算一个固定的伪随机分钟，避免整点撞车。
+        when.hour = [ 8 ];
+        outputs.effects.update = mkEffect {
+          name = "package-update";
+          # 两次运行同时建 update/<pkg> 分支会互相打架（先是 worktree 冲突，
+          # 再是 git push 非快进），用锁把他们串起来。
+          lock = "package-update";
+          # 可写克隆（/build/checkout，origin 里带 App token）：updater 的 push
+          # 和 gh pr create 都不需要额外 secret。
+          checkout = true;
+          inputs = [
+            pkgs.git
+            pkgs.gh
+            pkgs.nix
+            updater
+          ];
+          secretsMap.token = {
+            type = "GitToken";
+          };
+          effectScript = ''
+            set -euo pipefail
+            export GH_TOKEN="$(readSecretString token .token)"
+            # effect 沙箱里没有系统 nix.conf，flake 相关命令要显式打开。
+            export NIX_CONFIG="experimental-features = nix-command flakes"
+            cd "$NIXBOT_EFFECT_CHECKOUT"
+
+            git config user.name nixbot
+            git config user.email nixbot@localhost
+
+            # 检出是从 nixbot 的 blobless 镜像**本地** clone 出来的，
+            # remote.origin.promisor / partialclonefilter 不会跟过来。updater 要
+            # `git fetch origin daily` 再从 origin/daily 建 worktree，缺 blob 时
+            # git 只打两条「unable to read sha1 file / invalid object」然后**返回
+            # 0**，把文件从索引和工作区删掉（详见本文件 daily-merge 里的长注释）。
+            # 标记成 partial clone 后，缺 blob 会去 origin 按需补拉。
+            git config remote.origin.promisor true
+            git config remote.origin.partialclonefilter blob:none
+
+            # --base daily：PR 目标分支 + update/<pkg> 分支的起点
+            # --all-systems：只发布在 aarch64-darwin 的包（kitty、tinycast）也尝试
+            #   更新；nix-update 用「构建固定输出 src」取 hash，会派给 mac-mini。
+            # --auto-merge：required checks 绿了由 GitHub 自己合并。
+            ${lib.getExe updater} --pr --auto-merge --all-systems --base daily
+          '';
+        };
+      };
       # ── 任务 2：每周更新 input（nixpkgs 除外，见下面的任务 2b）────────
       onSchedule.flake-update = {
         when = {
