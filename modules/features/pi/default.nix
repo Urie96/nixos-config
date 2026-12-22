@@ -163,11 +163,12 @@ in
     {
       imports = [ homeModule ];
 
+      # rea（逆向工程 CLI + MCP）不在这里顺带安装：要用的机器自己 import
+      # `flake.{nixos,darwin,sys}Modules.rea`（见 modules/features/rea.nix）。
       home.packages = with pkgs; [
         nur.obscura
         agent-browser
         lark-cli
-        rea
       ];
 
       programs.pi-coding-agent = {
@@ -241,7 +242,6 @@ in
           // {
             agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
             lark-cli = nur.skills.lark-cli.override { lark-cli = pkgs.lark-cli; };
-            reverse-engineer-anything = "${pkgs.rea}/lib/node_modules/rea-agents/skills/reverse-engineer-anything";
           };
 
         mcp.mcpServers = {
@@ -258,11 +258,6 @@ in
           nixos = {
             command = "${pkgs.mcp-nixos}/bin/mcp-nixos";
             description = "Use this server for any question about nixpkgs packages, NixOS / home-manager / nix-darwin / nixvim / NVF options, flakes, FlakeHub, channels, the binary cache, store paths, or the NixOS wiki and nix.dev docs.";
-          };
-          rea = {
-            command = "${pkgs.rea}/bin/rea";
-            args = [ "mcp" ];
-            description = "Reverse-engineer shipped artifacts: decompile native binaries (Mach-O/PE/ELF), APKs, firmware, managed code, web/Electron bundles; trace runtime behavior; compare versions. Use when source is unavailable.";
           };
         };
       };
