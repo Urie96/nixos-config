@@ -43,7 +43,7 @@ export default function (pi) {
         name: "bjev",
         api: "bjev-system-one",
         baseUrl: BASE,
-        input: ["text"],
+        input: ["text", "image"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: 32768,
       },
@@ -55,7 +55,17 @@ export default function (pi) {
           const response = await fetch(`${model.baseUrl}/systemone`, {
             method: "POST",
             headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
-            body: JSON.stringify({ model: model.id, state: context.state, questions }),
+            // bjev 的 /systemone 接受顶层 images：只认 "data:image/(png|jpeg|webp);base64,..."
+            // 形式的字符串（实测 2026-12-22：8x8 纯红 PNG + 问是否红色 -> noul 0.9995，
+            // 不带图同问 0.407）。网关只有在模型 input 含 "image" 时才会把图交进来。
+            body: JSON.stringify({
+              model: model.id,
+              state: context.state,
+              questions,
+              ...(context.images?.length
+                ? { images: context.images.map((image) => `data:${image.mimeType};base64,${image.data}`) }
+                : {}),
+            }),
             signal: options.signal,
           });
           if (!response.ok) throw new Error(`bjev returned ${response.status}: ${(await response.text()).slice(0, 300)}`);
