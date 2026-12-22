@@ -13,3 +13,7 @@
 - Go 第三方依赖源码：`go list -m -f '{{.Dir}}' <module>`（需在有 `go.mod` 的模块内、依赖已下载）；
   列出全部依赖用 `go list -m -f '{{.Path}} {{.Dir}}' all`；标准库在 `$(go env GOROOT)/src`。
 - 查某个命令的真实定义：先 `type -a <cmd>`；若结果是 wrapper 脚本（Nix 里常见），再用 read 读取它输出的那个路径，不要靠猜。
+
+## 缺少工具时
+
+- 需要的命令不在 `PATH` 里，优先用 Nix 临时获取（`nix shell nixpkgs#<pkg> -c <cmd>`），不要因此改配置，也不要 `curl | bash` 或全局 pip 安装。

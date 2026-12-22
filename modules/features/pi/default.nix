@@ -167,6 +167,7 @@ in
         nur.obscura
         agent-browser
         lark-cli
+        rea
       ];
 
       programs.pi-coding-agent = {
@@ -240,6 +241,7 @@ in
           // {
             agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
             lark-cli = nur.skills.lark-cli.override { lark-cli = pkgs.lark-cli; };
+            reverse-engineer-anything = "${pkgs.rea}/lib/node_modules/rea-agents/skills/reverse-engineer-anything";
           };
 
         mcp.mcpServers = {
@@ -251,11 +253,16 @@ in
               "mcp"
               "--allow-private-network"
             ];
-            description = "Headless browser: render and extract web pages";
+            description = "Headless Playwright browser for JS-rendered, login-gated or interactive pages: click/fill, cookies, screenshots/PDF, network+console capture, CSS-selector extraction. Plain URLs: web_fetch.";
           };
           nixos = {
             command = "${pkgs.mcp-nixos}/bin/mcp-nixos";
-            description = "Use this server for any question about nixpkgs packages, NixOS / home-manager / nix-darwin / nixvim / NVF options, flakes, FlakeHub, channels, the binary cache, store paths, or the NixOS wiki and nix.dev docs. It queries live APIs (search.nixos.org, NixHub, FlakeHub, cache.nixos.org) and is faster and more current than `nix search`, scraping search.nixos.org by hand, or running `gh api` against NixOS/nixpkgs.";
+            description = "Use this server for any question about nixpkgs packages, NixOS / home-manager / nix-darwin / nixvim / NVF options, flakes, FlakeHub, channels, the binary cache, store paths, or the NixOS wiki and nix.dev docs.";
+          };
+          rea = {
+            command = "${pkgs.rea}/bin/rea";
+            args = [ "mcp" ];
+            description = "Reverse-engineer shipped artifacts: decompile native binaries (Mach-O/PE/ELF), APKs, firmware, managed code, web/Electron bundles; trace runtime behavior; compare versions. Use when source is unavailable.";
           };
         };
       };
