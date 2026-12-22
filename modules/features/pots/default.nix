@@ -54,6 +54,22 @@
       pagePort = 36945;
     in
     {
+      clan.core.vars.generators.openlist-token = {
+        prompts.key = {
+          type = "hidden";
+          persist = true;
+          description = "OpenList API token（OpenList 网页「设置 → 其他 → 令牌」里生成）";
+        };
+        files.key.owner = config.my.mainUser.name;
+      };
+
+      sops.templates."pots-openlist.env" = {
+        content = "OPENLIST_TOKEN=${
+          config.sops.placeholder."vars/per-machine/home-server/openlist-token/key"
+        }";
+        owner = config.my.mainUser.name;
+      };
+
       hm = {
         imports = [ self.homeModules.pots ];
 
@@ -61,6 +77,11 @@
           publicUrl = "https://pots.lubui.com:8443";
           pagePort = pagePort;
         };
+
+        # token 从上面的模板文件来，不写进 unit（值不在 Nix store 里）。
+        systemd.user.services.pots.Service.EnvironmentFile = [
+          config.sops.templates."pots-openlist.env".path
+        ];
       };
 
       # 没登录也要跑：用户 systemd manager 随开机启动。
