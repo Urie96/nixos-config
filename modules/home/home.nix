@@ -114,6 +114,16 @@
 
       home.enableNixpkgsReleaseCheck = false;
 
+      # systemd user 实例的 PATH 只由三处决定：编译进 systemd 的 DEFAULT_USER_PATH、
+      # user.conf 的 DefaultEnvironment=、以及 environment.d（`systemd --user` 启动时
+      # 会强制用 DEFAULT_USER_PATH 覆盖从 user@.service 继承来的 PATH）。这里走
+      # environment.d：home-manager 把它写成 ~/.config/environment.d/10-home-manager.conf，
+      # 由 30-systemd-environment-d-generator 在 manager 启动/`daemon-reload` 时读取，
+      # 支持 $PATH 展开。只影响 user manager 拉起的服务，登录 shell 仍由 PAM 决定。
+      systemd.user.sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+        PATH = "/run/wrappers/bin:/run/current-system/sw/bin:$HOME/.local/state/nix/profile/bin:$HOME/.local/bin:$PATH";
+      };
+
       home.stateVersion = "26.05";
     };
 

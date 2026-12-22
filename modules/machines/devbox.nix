@@ -30,6 +30,8 @@
             sops
             work
             gitea-work
+            # rea（逆向工程 CLI + MCP + Ghidra 引擎），见 modules/features/rea.nix
+            rea
             # 下面这些是 devbox 的服务；每个 secret 的 generator 就写在对应服务
             # 模块里（harmonia → nix-sign，niks3-work → niks3，
             # gitea-runner-work → gitea token，nix-access-token → github token），

@@ -163,6 +163,8 @@ in
     {
       imports = [ homeModule ];
 
+      # rea（逆向工程 CLI + MCP）不在这里顺带安装：要用的机器自己 import
+      # `flake.{nixos,darwin,sys}Modules.rea`（见 modules/features/rea.nix）。
       home.packages = with pkgs; [
         nur.obscura
         agent-browser
@@ -251,11 +253,11 @@ in
               "mcp"
               "--allow-private-network"
             ];
-            description = "Headless browser: render and extract web pages";
+            description = "Headless Playwright browser for JS-rendered, login-gated or interactive pages: click/fill, cookies, screenshots/PDF, network+console capture, CSS-selector extraction. Plain URLs: web_fetch.";
           };
           nixos = {
             command = "${pkgs.mcp-nixos}/bin/mcp-nixos";
-            description = "Use this server for any question about nixpkgs packages, NixOS / home-manager / nix-darwin / nixvim / NVF options, flakes, FlakeHub, channels, the binary cache, store paths, or the NixOS wiki and nix.dev docs. It queries live APIs (search.nixos.org, NixHub, FlakeHub, cache.nixos.org) and is faster and more current than `nix search`, scraping search.nixos.org by hand, or running `gh api` against NixOS/nixpkgs.";
+            description = "Use this server for any question about nixpkgs packages, NixOS / home-manager / nix-darwin / nixvim / NVF options, flakes, FlakeHub, channels, the binary cache, store paths, or the NixOS wiki and nix.dev docs.";
           };
         };
       };
