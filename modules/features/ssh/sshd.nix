@@ -1,4 +1,8 @@
 {
+  lib,
+  ...
+}:
+{
   # 所有环境的 sshd 都接受 BATON_SOCKET（客户端带上它，baton 才能在远程会话里
   # 复用本机的 socket）。各环境的开关名和落点不一样：
   #   - NixOS：settings.AcceptEnv 渲染成 `AcceptEnv BATON_SOCKET`
@@ -28,7 +32,7 @@
   #
   # enable = true 表示「由 system-manager 接管」：它会写 /etc/ssh/sshd_config、
   # mask 发行版的 ssh.service/ssh.socket，改用 /usr/sbin/sshd 起
-  # ssh-system-manager.service（alias 到 ssh/sshd，ExecStartPre 先跑 `sshd -t`）。
+  # ssh-system-manager.service（ExecStartPre 先跑 `sshd -t`）。
   # 不 enable 的话 settings/extraConfig 不会落到任何地方。
   #
   # 为什么要接管：只有接管了 sshd_config，`AuthorizedKeysFile` 才是声明式的——
@@ -44,6 +48,14 @@
   flake.sysModules.sshd = {
     services.openssh = {
       enable = true;
+
+      # system-manager 完全不碰宿主的防火墙（它内置的 networking.firewall 只是个
+      # 空壳 mock，配了也只会打一条 "Firewall port configurations are set but
+      # will not be applied" 的 evaluation warning）。而移植版 openssh 模块的
+      # openFirewall 默认是 true，会往 networking.firewall.allowedTCPPorts 塞 22，
+      # 于是每次 switch 都刷那条警告。devbox 的 22 端口由宿主/上游网络策略负责，
+      # 这里明确关掉。
+      openFirewall = false;
 
       settings = {
         # 原文件：AcceptEnv LANG LC_*（BATON_SOCKET 是仓库自己的约定）。
@@ -78,5 +90,17 @@
         Match all
       '';
     };
+
+    # 移植版 openssh 模块给 ssh-system-manager.service 声明了
+    # aliases = [ "ssh.service" "sshd.service" ]，但 system-manager 不支持 unit
+    # alias：option 收下、什么也不生成，只在每次求值时通过 lib.warnIf 打一条
+    # "...does not support systemd unit aliases ... Affected units:
+    # ssh-system-manager.service"（见 system-manager 的 nix/modules/systemd.nix
+    # 和 upstream issue #423）。
+    #
+    # 让发行版那两套 unit 失效的是 systemd.maskedUnits（ssh.service/ssh.socket，
+    # 由同一个 openssh 模块声明），和 aliases 没有关系，所以清空它对行为没有影响，
+    # 纯粹是为了消掉那条 eval 警告。
+    systemd.services.ssh-system-manager.aliases = lib.mkForce [ ];
   };
 }
