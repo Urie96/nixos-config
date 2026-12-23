@@ -194,9 +194,32 @@ in
           theme = "catppuccin-mocha";
           packages = [
             "${nur.piExtensions.juicesharp-rpiv-web-tools}"
+            "${nur.piExtensions."amaster.ai-pi-image-gen"}"
             "${./extensions/notify.ts}"
           ];
           fullscreenExitOutput = "resume-hint";
+
+          # 生图：pi-image-gen 扩展（npm @amaster.ai/pi-image-gen，见
+          # pkgs/piExtensions）注册一个 image_generate 工具，直接 POST
+          # <baseUrl>/images/generations。这里把它指向本机的 ark-proxy，走
+          # Agent Plan 的 seedream（吃套餐额度，不用另配 AK/SK）。
+          #
+          # model 用官方版本化 id：Agent Plan 网关对
+          # doubao-seedream-5-5-261028 和 doubao-seedream-5.5 都认，但扩展的
+          # 内置目录里只有前者，用它能白拿 size 契约（1K/1.5K/2K、最小 921600
+          # 像素）；扩展内置的 `seedream-5.5` 是它自己的网关别名，本网关不认。
+          #
+          # baseUrl / apiKey 用扩展的 $VAR 插值：ARK_PROXY_BASE_URL 由 aurora
+          # devenv 提供（没有时回落到本机默认端口），ARK_PROXY_TOKEN 由 fish 的
+          # shellInit 从 ~/.cache/ark-proxy/token 读出导出（见
+          # modules/features/fish）。
+          "pi-image-gen" = {
+            defaultModel = "doubao-seedream-5-5-261028";
+            providers.ark = {
+              baseUrl = "\${ARK_PROXY_BASE_URL:-http://127.0.0.1:18222/v1}";
+              apiKey = "\${ARK_PROXY_TOKEN}";
+            };
+          };
 
           compaction.modelOverrides = {
             "deepseek/deepseek-flash" = {
