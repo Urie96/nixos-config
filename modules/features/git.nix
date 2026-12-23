@@ -34,6 +34,10 @@ let
           ".mypy_cache/"
           ".pytest_cache/"
           ".ruff_cache/"
+          # 生图产物（seedream skill / pi-image-gen 扩展默认都写这里）；
+          # `.pi/settings.json`、`.pi/extensions/` 这类项目级配置仍要能提交，
+          # 所以只忽略 images 子目录。
+          ".pi/images/"
           ".cache/clangd"
           ".terraform/"
           ".devenv*"

@@ -90,6 +90,9 @@ let
     # diagram-design：pin 里已经是「SKILL.md + references/ + scripts/ +
     # assets/」的完整 skill 目录，整份交给 mkSkill，不做改写。
     diagram-design = callPackage ./diagram-design { inherit diagram-design-src; };
+    # seedream：本仓库自己维护的 skill（SKILL.md + 一个打 ark-proxy 的 python
+    # CLI），不 pin 上游，见 pkgs/skills/seedream/default.nix。
+    seedream = callPackage ./seedream { };
     # lark-cli 是「一个 CLI + 几十个平级子 skill」的形态，产物不是单个 skill
     # 目录，而是外层路由 skill + references/subskills/ 的二级结构，见该文件开头。
     lark-cli = callPackage ./lark-cli { };

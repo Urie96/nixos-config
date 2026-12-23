@@ -1,40 +1,5 @@
 {
   "packages": {
-    "amaster.ai-pi-image-gen": {
-      "name": "@amaster.ai/pi-image-gen",
-      "version": "0.1.48",
-      "tarball": "https://registry.npmjs.org/@amaster.ai/pi-image-gen/-/pi-image-gen-0.1.48.tgz",
-      "hash": "sha512-W1nlI3LNVC8x5BOZvp/a5rOwR2hm5rTKNvQhRY2bj/QWHs+u2PCIips8Z3ij9z52BwKP+BdVxuIP3Vvq8oWm1g==",
-      "tier": "B",
-      "piManifest": {
-        "image": "https://raw.githubusercontent.com/TGYD-helige/pi/master/packages/pi-image-gen/preview.png",
-        "skills": [
-          "./skills"
-        ],
-        "extensions": [
-          "./dist/index.js"
-        ]
-      },
-      "dependencies": {
-        "@amaster.ai/pi-shared": "0.1.48"
-      },
-      "peerDependencies": {
-        "typebox": "*",
-        "@earendil-works/pi-ai": ">=0.80.10",
-        "@earendil-works/pi-coding-agent": ">=0.79.1"
-      },
-      "keywords": [
-        "pi-package",
-        "pi",
-        "extension",
-        "image-generation",
-        "nano-banana",
-        "gpt-image",
-        "qwen-image",
-        "openrouter"
-      ],
-      "description": "Pi extension for image generation via OpenAI gpt-image, Google Nano Banana (Gemini), Alibaba Qwen-Image, OpenRouter, and custom providers."
-    },
     "juicesharp-rpiv-web-tools": {
       "name": "@juicesharp/rpiv-web-tools",
       "version": "2.16.0",

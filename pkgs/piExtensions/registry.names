@@ -14,4 +14,3 @@
 # list, run `node pkgs/piExtensions/generate.mjs --all` (see --help).
 
 @juicesharp/rpiv-web-tools
-@amaster.ai/pi-image-gen

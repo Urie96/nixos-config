@@ -31,9 +31,9 @@
     let
       # ./functions 下的每个 *.fish 文件就是一个函数体（不含 `function … end`），
       # 文件名（去掉后缀）就是函数名。
-      functionFiles = lib.filterAttrs (
-        name: type: type == "regular" && lib.hasSuffix ".fish" name
-      ) (builtins.readDir ./functions);
+      functionFiles = lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".fish" name) (
+        builtins.readDir ./functions
+      );
 
       # ./conf.d 下的每个 *.fish 按文件名字典序（与 fish 自身加载 conf.d 的顺序一致）
       # 拼进 interactiveShellInit。
@@ -81,14 +81,6 @@
           set -gx XDG_DATA_HOME ~/.local/share
           set -gx XDG_STATE_HOME ~/.local/state
           set -gx EDITOR nvim
-
-          # ark-proxy 的本地 Bearer token：由 ark-proxy 自己生成在
-          # ~/.cache/ark-proxy/token（devenv 那边装的，不是 clan var），pi 的
-          # pi-image-gen 扩展拿它当 apiKey 打本机代理。读不到就什么都不设，
-          # 免得 pi 拿着一串空值去请求。
-          if test -r "$HOME/.cache/ark-proxy/token"
-              set -gx ARK_PROXY_TOKEN (string trim < "$HOME/.cache/ark-proxy/token")
-          end
 
           fish_add_path -g -m /etc/profiles/per-user/$USER/bin ~/.local/bin ~/.local/state/nix/profile/bin /run/wrappers/bin /run/current-system/sw/bin /nix/var/nix/profiles/default/bin "$PNPM_HOME/bin" ~/.cargo/bin /opt/homebrew/bin /opt/homebrew/sbin
         '';
