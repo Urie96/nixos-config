@@ -7,16 +7,16 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "pi-durable-bot";
-  version = "0-unstable-2026-12-21";
+  version = "0-unstable-2026-12-23";
 
   src = fetchFromGitHub {
     owner = "Urie96";
     repo = "pi-durable-bot";
-    rev = "35d73eb625afd7faf37b89ebb202570f2dd8a016";
-    hash = "sha256-LfTeYyYyAAH5OACJqUav4rM0J5fNyCD9QDAxxLyuD4o=";
+    rev = "7d39ef72d95f6987a38000aa71b9897f70c0299b";
+    hash = "sha256-r/sDwpt6ar+XBrQ6VmAOkxFynfAzPTdKYcTJQ5bX/cA=";
   };
 
-  npmDepsHash = "sha256-sTvvIYh1jBPhkgDZpfSABpWp5H3ip3i8+QjttcMWaFU=";
+  npmDepsHash = "sha256-gG/BbtW/fxzEBYehgWBSCSdx9+1dgkPCeJgHCXY1obQ=";
 
   # 上游要求 Node.js 24+，nixpkgs 的 nodejs 已经满足。
   inherit nodejs;
