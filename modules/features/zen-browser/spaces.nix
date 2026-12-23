@@ -7,16 +7,19 @@
 #
 # ⚠ 改这个文件后要先关掉 Zen 再 switch：activation 会解压 zen-sessions.jsonlz4、
 #   跑 jq 合并、再压回去，浏览器开着时写入会被它自己的 session 保存覆盖。
-# ⚠ 改 space 的 id 等于新建一个 space（旧 space 里的 tab 不跟过去）；在
-#   spacesForce = true 的情况下旧 space 还会被删掉。
+# id 全部交给模块派生（stable-id.nix：sha256("space:<名>") / sha256("pin:<父id>/<名>")），
+# 这里不写 id。派生 id 按属性路径走，所以：
+#   - 改 space 的名字 = 换 uuid。旧 space 里的 tab 靠模块的 id-ledger 搬过去（它按
+#     `spaces/<名>` 路径对比新旧 ledger；路径变了就在同类里按唯一叶子名、或唯一剩下的
+#     旧/新对配对）。所以一次只改一个名字；配不上且 spacesForce = true 时旧 space 连同
+#     里面的 tab 会被删掉。
+#   - 改 pin 的 title = 换 id，同上靠 ledger 搬；配不上的话旧 pin 变「未声明」，因为本文件
+#     没开 pinsForce，它不会被删，只会多出一条，手动删一次。
+# 确实需要长期锁定某个 id（比如从浏览器里抄来的 space 必须保持不变）时再显式写 id，
+# 但模块会对每个显式 id 打 warning（explicitIdWarnings），属于有意为之的提示。
 #
-# pins 写成列表，id 和 position 都不用手写（见下面 mkPins）：
-#   - position = (下标 + 1) * 100，列表顺序就是侧栏顺序；
-#   - id = sha256(spaceId|url) 拼出来的 UUID 形状。这是求值器内建的 hashString，
-#     纯字符串运算，不建 derivation、不写 store，所以不是 IFD（对比之下，用
-#     yq 把 YAML 转 JSON 那种才是）。同一个 space 里同一个 url 永远得到同一个 id。
-#   代价：改 url 就是换 id，旧 pin 会变成「未声明」（pinsForce 关着时不会被删，
-#   只会多出一条，手动删一次）。需要长期锁定就在条目里显式写 id。
+# pins 写成列表，position 不手写（见下面 mkPins）：
+#   position = (下标 + 1) * 100，列表顺序就是侧栏顺序。
 {
   flake.homeModules.zen-browser =
     {
@@ -24,18 +27,9 @@
       ...
     }:
     let
-      # sha256 前 32 个 hex → 8-4-4-4-12。Zen 只把它当不透明字符串
-      # （zenSyncId / 文件夹 id 都只是 "{<id>}"），不校验 UUID 版本位。
-      uuidFrom =
-        seed:
-        let
-          h = builtins.hashString "sha256" seed;
-          at = n: len: builtins.substring n len h;
-        in
-        "${at 0 8}-${at 8 4}-${at 12 4}-${at 16 4}-${at 20 12}";
-
       # 条目里允许出现的键。没列出来的（拼错的）会直接报错，而不是在
       # 模块求值时报一句指向 hash 属性名的莫名其妙的话。
+      # `id` 是逃生口（长期锁定某个 id），写了就会被模块的 explicitIdWarnings 警告。
       allowedKeys = [
         "title"
         "url"
@@ -53,54 +47,33 @@
       #   { title = "视频"; isFolderCollapsed = true; pins = [ … ]; }   # 文件夹
       # 除了 title 以外都可以省略；pins 只在文件夹上用，isGroup 自动补。
       #
-      # 属性名取 title：同 space 内必须唯一，否则 listToAttrs 会静默覆盖；
-      # id 则必须全局唯一（各 space 的 pin 最后会合并进同一个扁平 pins，
-      # zenSyncId / 文件夹 id 都是它），所以 scope 里带的是 space 的 uuid 而不是
-      # space 名 —— 重命名 space 不会让所有 pin 换 id。
+      # 属性名取 title：同 space（同文件夹）内必须唯一，否则 listToAttrs 会静默覆盖；
+      # id 不写，交给模块按属性路径派生（所以 title 就是 pin 的身份）。
       mkPins =
-        scope: entries:
+        label: entries:
         let
-          toEntry =
-            idx: e:
-            let
-              id = e.id or (uuidFrom "${scope}|${e.url or e.title}");
-            in
-            {
-              name = e.title;
-              value =
-                removeAttrs e [
-                  "id"
-                  "pins"
-                ]
-                // {
-                  inherit id;
-                  position = (idx + 1) * 100;
-                }
-                // lib.optionalAttrs (e ? pins) {
-                  isGroup = true;
-                  pins = mkPins "${scope}|${id}" e.pins;
-                };
-            };
+          toEntry = idx: e: {
+            name = e.title;
+            value =
+              removeAttrs e [ "pins" ]
+              // {
+                position = (idx + 1) * 100;
+              }
+              // lib.optionalAttrs (e ? pins) {
+                isGroup = true;
+                pins = mkPins "${label} / ${e.title}" e.pins;
+              };
+          };
 
           pins = lib.listToAttrs (lib.imap0 toEntry entries);
-          ids = map (p: p.id) (lib.attrValues pins);
-
-          scopeName = lib.replaceStrings [ "/" ] [ "." ] scope;
         in
         assert lib.assertMsg (lib.all (
           e: lib.all (k: lib.elem k allowedKeys) (lib.attrNames e)
-        ) entries) "zen-browser: ${scopeName} 的 pin 条目里有不认识的键，合法键见 allowedKeys";
+        ) entries) "zen-browser: ${label} 的 pin 条目里有不认识的键，合法键见 allowedKeys";
         assert lib.assertMsg (
           lib.length entries == lib.length (lib.attrValues pins)
-        ) "zen-browser: ${scopeName} 里 pin 的 title 有重复，同名的只会保留最后一条";
-        assert lib.assertMsg (
-          lib.length ids == lib.length (lib.unique ids)
-        ) "zen-browser: ${scopeName} 里两个 pin 算出了同一个 id（同一个 url 出现了两次？）";
+        ) "zen-browser: ${label} 里 pin 的 title 有重复，同名的只会保留最后一条";
         pins;
-
-      # 必须和 Zen 里现有的 space 一致：换成新 uuid 等于新建一个 space。
-      studyId = "baec42c2-d906-4852-aa1c-f8f89cd01cf4";
-      workId = "93b2250c-a4cb-4b70-8dbe-379301d9f652";
     in
     {
       programs.zen-browser.profiles.default = {
@@ -108,11 +81,10 @@
 
         spaces = {
           study = {
-            id = studyId;
             position = 1000;
             icon = "📖";
 
-            pins = mkPins studyId [
+            pins = mkPins "spaces.study" [
               {
                 title = "视频";
                 isFolderCollapsed = true;
@@ -195,7 +167,6 @@
           };
 
           work = {
-            id = workId;
             position = 2000;
             icon = "💼";
 

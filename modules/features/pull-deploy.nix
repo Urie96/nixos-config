@@ -228,7 +228,7 @@ in
 
       options.pullDeploy.interval = lib.mkOption {
         type = lib.types.ints.positive;
-        default = 3600 * 8;
+        default = 3600 * 24;
         description = "检查间隔（秒，launchd StartInterval）。";
       };
 
