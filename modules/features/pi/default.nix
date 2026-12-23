@@ -238,6 +238,8 @@ in
             "skill-creator"
             "diagram-design"
             "ffmpeg-skill"
+            # 本仓库自己维护：Seedream 生图（走 ark-proxy，跨宿主通用）
+            "seedream"
           ] (name: "${nur.skills.${name}}/skills/${name}")
           // {
             agent-browser = "${pkgs.agent-browser}/skills/agent-browser";

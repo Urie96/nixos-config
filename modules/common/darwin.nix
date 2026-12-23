@@ -28,8 +28,13 @@
       documentation.doc.enable = false;
       documentation.man.enable = false;
 
+      # nix-darwin 没有 PAM，`environment.variables` 就是最宽的一层：
+      # setEnvironment 被 /etc/zshenv source（所有 zsh，含非交互脚本，`zsh -f`
+      # 除外），fish 经 programs.fish.useBabelfish 拿到同一份。所以 HF_ENDPOINT
+      # 放这里在 macOS 上已经是「尽量全部都有」。
+      # EDITOR 是纯 shell 变量，由 modules/features/fish/default.nix 的 shellInit
+      # 提供（LANG 留在这里，理由同 HF_ENDPOINT）。
       environment.variables = {
-        EDITOR = "nvim";
         LANG = "zh_CN.UTF-8";
         HF_ENDPOINT = "https://hf-mirror.com";
       };

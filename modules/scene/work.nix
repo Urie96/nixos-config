@@ -2,10 +2,6 @@
 let
 
   work-common = {
-    environment.variables = {
-      WORK = "1";
-    };
-
     # 个人身份是 modules/features/git.nix 里的 mkDefault，这里直接覆盖成公司身份
     # （原来是 wrappers.git.settings.user）。`hm` 是 home-manager 当前主用户配置的别名。
     hm = {
@@ -13,6 +9,14 @@ let
         name = "yangrui.0";
         email = "yangrui.0@bytedance.com";
       };
+
+      programs.fish.shellInit = ''
+        set -gx WORK "1"
+        if test -r "$HOME/.cache/ark-proxy/token"
+            set -gx ARK_API_KEY (string trim < "$HOME/.cache/ark-proxy/token")
+            set -gx ARK_BASE_URL http://127.0.0.1:18222/v1
+        end
+      '';
 
       # pi 是 home-manager 模块（modules/features/pi/default.nix），覆盖点在
       # hm.programs.pi-coding-agent。
@@ -25,7 +29,7 @@ let
         models.providers.ark = {
           api = "openai-responses";
           apiKey = "$ARK_API_KEY";
-          baseUrl = "https://ark-cn-beijing.bytedance.net/api/v3";
+          baseUrl = "http://127.0.0.1:18222/v1";
           models = [
             {
               id = "ep-20261120164206-s7lsp";

@@ -27,8 +27,19 @@
           backupFileExtension = "backup";
         };
 
+        # system-manager 把 `environment.sessionVariables` 合并进
+        # `environment.variables`（sessionVariables 在这里不经过 PAM，两者等价），
+        # 结果同时写两处：
+        #   · /etc/profile.d/system-manager-path.sh —— 主机 /etc/profile 会给登录
+        #     shell source；
+        #   · /etc/environment.d/10-system-manager.conf —— systemd user manager 启动
+        #     时读，systemd user unit 和 `systemctl --user import-environment` 祖先进程
+        #     拿到的就是这份。
+        # 它拿不到的东西：sshd（主机管，没有 pam_env 条目）里的非交互
+        # `ssh devbox cmd`。
+        # EDITOR 是纯 shell 变量，由 modules/features/fish/default.nix 的 shellInit
+        # 提供。
         environment.variables = {
-          EDITOR = "nvim";
           HF_ENDPOINT = "https://hf-mirror.com";
         };
 
@@ -46,7 +57,8 @@
         #   }
         systemd.globalEnvironment.LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
 
-        # 交互 shell 里的 Nix 程序同理（写进 /etc/profile.d；Debian 自身的 glibc 不认
+        # 交互 shell 里的 Nix 程序同理（和上面 HF_ENDPOINT 一样会落进
+        # /etc/profile.d 和 /etc/environment.d 两处；Debian 自身的 glibc 不认
         # LOCALE_ARCHIVE，所以只影响外面这层 Nix 路径里的程序）
         environment.sessionVariables.LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
 
