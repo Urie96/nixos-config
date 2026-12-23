@@ -27,8 +27,19 @@
         };
       };
 
-      environment.variables = {
-        EDITOR = lib.mkForce "nvim";
+      # HF_ENDPOINT 是给进程读的（huggingface_hub / transformers，常见于服务、
+      # GUI 应用、`ssh host cmd`），不只为 shell 服务，所以放 sessionVariables：
+      # 它经 pam_env 进 /etc/pam/environment（所有 PAM 会话，含 sshd 的非交互
+      # 命令），同时被合并进 environment.variables 写 /etc/set-environment。
+      # 反过来 `environment.variables` 只进 /etc/set-environment，没有 shell 就
+      # 拿不到，不能用来放这种变量。
+      #
+      # EDITOR 则是纯 shell 变量（非 shell 进程读的编辑器都在各自 config 里，比如
+      # git 的 core.editor），交互 shell 的唯一来源是 modules/features/fish/default.nix
+      # 的 shellInit（nvim）。系统层这里不再设置：srvos 的 server profile 已经通过
+      # `programs.vim.defaultEditor` 给了 `EDITOR=vim`（vim 因此在 systemPackages
+      # 里），正好当 `sudo -e`、`crontab -e` 这类非交互场景的兜底。
+      environment.sessionVariables = {
         HF_ENDPOINT = "https://hf-mirror.com";
       };
 

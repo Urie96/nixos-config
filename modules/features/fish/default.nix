@@ -58,6 +58,18 @@
         # 生成的那些会盖掉它们。
         generateCompletions = false;
 
+        # 这一层只放「只有 shell 才需要」的变量，也是 EDITOR 的唯一来源（系统层
+        # 不再设置 EDITOR：非 shell 进程读的都是各自 config，比如 git 的
+        # core.editor）。
+        #
+        # 用 shellInit 而不是 `home.sessionVariables`：shellInit 每个 fish 进程都
+        # 执行，而 hm-session-vars 带 `__HM_SESS_VARS_SOURCED` guard，被长命父进程
+        # 继承后新 shell 会跳过 source（见 modules/features/pi/default.nix 的教训）。
+        #
+        # HF_ENDPOINT 系统层已经给了（NixOS 是 sessionVariables，darwin /
+        # system-manager 是 variables），这里重复一份只为 nix-on-droid：那边的
+        # sessionVariables 只在 login shell 里 source，`ssh <droid> fish -c` 这种
+        # 非登录路径拿不到。
         shellInit = ''
           set -gx FZF_DEFAULT_OPTS_FILE ${./fzfrc}
 
