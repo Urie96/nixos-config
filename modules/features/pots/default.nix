@@ -43,6 +43,17 @@
           KillSignal = "SIGTERM";
           TimeoutStopSec = 30;
           OOMPolicy = "continue";
+
+          # SearXNG 后端：不是凭据，不进 sops，也不该只靠 fish 的 set -gx（unit 的
+          # 父进程是 systemd --user，不是 shell）。值直接取 pi 那份
+          # `home.sessionVariables`（modules/features/pi，每个 class 的 base 都 import
+          # 了 pi），保证 unit 和交互 shell 里是同一个后端、不会漂。
+          # SEARXNG_API_KEY（nginx 的 Bearer 校验）是凭据，走 api-keys 的
+          # EnvironmentFile，见下面两个 class 模块。
+          Environment = [
+            "WEB_SEARCH_PROVIDER=${config.home.sessionVariables.WEB_SEARCH_PROVIDER}"
+            "SEARXNG_URL=${config.home.sessionVariables.SEARXNG_URL}"
+          ];
         };
         Install.WantedBy = [ "default.target" ];
       };
@@ -54,22 +65,6 @@
       pagePort = 36945;
     in
     {
-      clan.core.vars.generators.openlist-token = {
-        prompts.key = {
-          type = "hidden";
-          persist = true;
-          description = "OpenList API token（OpenList 网页「设置 → 其他 → 令牌」里生成）";
-        };
-        files.key.owner = config.my.mainUser.name;
-      };
-
-      sops.templates."pots-openlist.env" = {
-        content = "OPENLIST_TOKEN=${
-          config.sops.placeholder."vars/per-machine/home-server/openlist-token/key"
-        }";
-        owner = config.my.mainUser.name;
-      };
-
       hm = {
         imports = [ self.homeModules.pots ];
 
@@ -78,9 +73,13 @@
           pagePort = pagePort;
         };
 
-        # token 从上面的模板文件来，不写进 unit（值不在 Nix store 里）。
+        # 凭据（含 OPENLIST_TOKEN、模型 key）全部走 api-keys 的 systemd 版渲染：
+        # 一份 clan vars → `api-keys.env`，挂给 unit（值不在 Nix store 里，也不经过
+        # shell），不放 user session/env.d，避免所有进程都能看到 key。
+        # EnvironmentFile 只在 unit 启动时读，换 key 后要
+        # `systemctl --user restart pots`（unit 定义没变，sd-switch 不会重启）。
         systemd.user.services.pots.Service.EnvironmentFile = [
-          config.sops.templates."pots-openlist.env".path
+          config.sops.templates."api-keys.env".path
         ];
       };
 
@@ -142,6 +141,12 @@
     {
       hm = {
         imports = [ self.homeModules.pots ];
+
+        # 模型 / token 凭据同样挂 EnvironmentFile（api-keys 的 systemd 版渲染），
+        # 和 fish 里那份同源；代理走机器模块里的 `Service.Environment`，两份合并不冲突。
+        systemd.user.services.pots.Service.EnvironmentFile = [
+          config.sops.templates."api-keys.env".path
+        ];
 
         home.file.".pots/settings.json".text = builtins.toJSON {
           inherit publicUrl pagePort;

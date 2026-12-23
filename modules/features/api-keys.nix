@@ -1,7 +1,18 @@
 # 所有机器共享的 API key / token。
 #
 # 一条链路：clan shared vars（sops 加密、随仓库走）→ 各 class 的 `sops.templates`
-# 渲染成一个 fish 片段 → fish 的 `shellInit` 里 source 它。
+# 渲染，消费方只挂文件。渲染出来两份，都来自同一批 vars：
+#   · `api-keys.fish` —— fish 的 `set -gx` 片段，交互 shell 用（`shellInit` 里
+#     source，见下面的 fishHook）；
+#   · `api-keys.env`  —— systemd `EnvironmentFile` 格式，**服务**用（unit 里挂
+#     `config.sops.templates."api-keys.env".path`，例子见 modules/features/pots）。
+#
+# 三条规则：
+#   1. 服务要凭据时挂 `api-keys.env`，不要去解析 fish 片段（那个只给 shell）；
+#   2. 任何一个凭据只在这个文件里声明一次，消费方不要再开第二份 secret；
+#   3. 不要用 `environment.sessionVariables` / `systemd.user.sessionVariables`
+#      送 key：那会把凭据摊给所有进程（`/proc/<pid>/environ`、`systemctl show`、
+#      journal 都能看到）。按 unit 挂 EnvironmentFile 才是最小暴露面。
 #
 # 为什么一个凭据一个 generator（而不是一个 generator 里 15 个 prompt，也不是一个
 # secret 里塞整段 fish 代码）：generator 的粒度就是授信/轮换的粒度，
@@ -29,6 +40,8 @@ let
     MOONSHOT_API_KEY = "moonshot-api-key";
     OLLAMA_API_KEY = "ollama-api-key";
     OPENCODE_API_KEY = "opencode-api-key";
+    # OpenList 的 API token（网页「设置 → 其他 → 令牌」生成），pots 通过它读网盘。
+    OPENLIST_TOKEN = "openlist-token";
     OPENROUTER_API_KEY = "openrouter-api-key";
     PAPERLESS_TOKEN = "paperless-token";
     # pi 的 web_search 打自建 SearXNG，token 由 nginx 校验（见
@@ -63,16 +76,22 @@ let
   # 值是纯文本内插（不 `cat`，避免每次开 shell 起 15 个进程），所以要求凭据里不含
   # `'` 和换行：fish 的单引号里只有 `\\` 和 `\'` 是转义，其它引号会直接语法错误。
   # 这条约束没法在 eval 期检查（值是密文），API key / token 都满足。
+  # systemd EnvironmentFile 里同理（`KEY=值` 一行一条，不做 shell 展开）。
   render =
     sops:
     let
       ours = lib.filterAttrs (name: _: sops.secrets ? ${name} && envOf ? ${name}) sops.secrets;
-    in
-    {
-      inherit ours;
-      content = lib.concatStringsSep "\n" (
+      # fish 语法：交互 shell 用。
+      fishContent = lib.concatStringsSep "\n" (
         lib.mapAttrsToList (name: _: "set -gx ${envOf.${name}} '${sops.placeholder.${name}}'") ours
       );
+      # systemd EnvironmentFile 语法：服务用。
+      envContent = lib.concatStringsSep "\n" (
+        lib.mapAttrsToList (name: _: "${envOf.${name}}=${sops.placeholder.${name}}") ours
+      );
+    in
+    {
+      inherit ours fishContent envContent;
     };
 
   # fish 侧只做一件事：文件在就 source 它。`test -r` 而不是 `-f`：文件可能是
@@ -85,6 +104,7 @@ let
   '';
 
   templateName = "api-keys.fish";
+  envTemplateName = "api-keys.env";
 
   # 四个 class 的实现完全一样，差别只在「sops 装在哪一层」：
   #   · NixOS / darwin / system-manager：sops-nix 自己的选项
@@ -101,10 +121,18 @@ let
       imports = [ varsModule ];
 
       sops.templates.${templateName} = lib.mkIf (r.ours != { }) {
-        content = r.content;
+        content = r.fishContent;
         # NixOS/darwin/sys 的模板落在 /run/secrets.d 下，默认 root:root 0400，
         # fish 以主用户身份读，必须给 owner；droid 上文件就在 $HOME 下，
         # droid-sops 转发时会把 owner/group 丢掉（HM 没有这两个 option）。
+        owner = config.my.mainUser.name;
+      };
+
+      # 同一批值的 systemd 版本。服务（pots 等）把它挂进
+      # `Service.EnvironmentFile`，路径固定、内容在激活时由 sops 渲染，
+      # 所以 key 不进 Nix store，unit 文件里也只有路径。
+      sops.templates.${envTemplateName} = lib.mkIf (r.ours != { }) {
+        content = r.envContent;
         owner = config.my.mainUser.name;
       };
 
