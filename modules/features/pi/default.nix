@@ -240,6 +240,8 @@ in
             "ffmpeg-skill"
             # 本仓库自己维护：Seedream 生图（走 ark-proxy，跨宿主通用）
             "seedream"
+            # 本仓库自己维护：SearXNG 搜索 + 读页面，替代 rpiv-web-tools 扩展
+            "web-tools"
           ] (name: "${nur.skills.${name}}/skills/${name}")
           // {
             agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
