@@ -12,11 +12,25 @@ let
 
       programs.fish.shellInit = ''
         set -gx WORK "1"
+
+        # pnpm 装的 bytedcli 启动时会 merge 系统 CA（dist/utils/http/system_ca.js 的
+        # ensureSystemCaCertificates → tls.getCACertificates('system')）。nixpkgs 的
+        # openssl 把默认 CA 目录编译成 store 里不存在的 <openssl>/etc/ssl/certs，
+        # 于是每条命令都往 stderr 打 "Cannot open directory … to load OpenSSL
+        # certificates."。这个开关跳过那次 merge，warning 消失（Node 仍用自带根证书）。
+        set -gx BYTEDCLI_DISABLE_SYSTEM_CA_MERGE 1
+
         if test -r "$HOME/.cache/ark-proxy/token"
             set -gx ARK_API_KEY (string trim < "$HOME/.cache/ark-proxy/token")
             set -gx ARK_BASE_URL http://127.0.0.1:18222/v1
         end
       '';
+
+      # 同一个开关给非 shell 的消费方：HM 把 sessionVariables 写进
+      # ~/.config/environment.d/10-home-manager.conf，由 systemd --user 在启动 /
+      # daemon-reload 时读取（机制见 modules/home/home.nix 里 PATH 的注释）。
+      # macOS 没有 systemd，这个文件不会被读，留着无害。
+      systemd.user.sessionVariables.BYTEDCLI_DISABLE_SYSTEM_CA_MERGE = "1";
 
       # pi 是 home-manager 模块（modules/features/pi/default.nix），覆盖点在
       # hm.programs.pi-coding-agent。
