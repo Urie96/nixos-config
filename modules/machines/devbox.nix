@@ -126,6 +126,52 @@
                   "no_proxy=${no_proxy}"
                 ];
 
+                # 内网 npm 包（bnpm.byted.org）不进 nixpkgs，用 npm 全局装 + 每天一个
+                # user timer 更新，顺便把包自带的 skill 链到 ~/.agents/skills/bytedcli。
+                # 脚本本体在 ./devbox/npm-globals-update.sh（普通 bash，方便直接看 / 试）。
+                # 全局前缀是 ~/.npmrc 的 prefix（~/.npm-global，由 HM 在
+                # modules/home/home.nix 里声明），所以包目录就是 `npm root -g` 下面，
+                # 路径稳定。
+                #
+                # 首次要手动跑一次：systemctl --user start npm-globals
+                hm.systemd.user.services.npm-globals = {
+                  Unit = {
+                    Description = "Update global npm packages and link their agent skills";
+                    # bnpm.byted.org 是内网直连，不用代理（pots 那类要外网的才设）。
+                    After = [ "network-online.target" ];
+                    Wants = [ "network-online.target" ];
+                  };
+                  Service = {
+                    Type = "oneshot";
+                    # writeShellApplication 只提供两样东西：runtimeInputs 变成 PATH
+                    # （node/npm 不在 user manager 的 PATH 里），以及
+                    # `set -euo pipefail`。脚本逻辑全在那个 .sh 里。
+                    ExecStart = pkgs.writeShellApplication {
+                      name = "npm-globals-update";
+                      runtimeInputs = [
+                        pkgs.coreutils
+                        pkgs.nodejs
+                      ];
+                      text = builtins.readFile ./devbox/npm-globals-update.sh;
+                    };
+                    # 失败就到此为止（journal 里有输出），等下一个周期重试；
+                    # 内网依赖偶发失败时连续 Restart 没意义。
+                    TimeoutStartSec = "30min";
+                  };
+                };
+
+                hm.systemd.user.timers.npm-globals = {
+                  Unit.Description = "Daily update of global npm packages";
+                  Timer = {
+                    OnCalendar = "daily";
+                    # 随机延迟 + 补跑：避免重启后同一秒挤在一起；关机期间错过的周期
+                    # 开机后补一次（install 和建链都幂等）。
+                    RandomizedDelaySec = "1h";
+                    Persistent = true;
+                  };
+                  Install.WantedBy = [ "timers.target" ];
+                };
+
                 hm.programs.ssh.settings."code.byted.org" = {
                   IdentityFile = "~/.ssh/id_ed25519";
                   IdentitiesOnly = "yes";
