@@ -121,10 +121,24 @@
       # 由 30-systemd-environment-d-generator 在 manager 启动/`daemon-reload` 时读取，
       # 支持 $PATH 展开。只影响 user manager 拉起的服务，登录 shell 仍由 PAM 决定。
       systemd.user.sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-        PATH = "/run/wrappers/bin:/run/current-system/sw/bin:$HOME/.local/state/nix/profile/bin:$HOME/.local/bin:$PATH";
+        # ~/.npm-global/bin：npm 全局前缀是用户自己设的（~/.npmrc 的 prefix），
+        # 装出来的 bytedcli 等命令只在那里，不在任何 profile 里。fish 里也有一份
+        # （modules/features/fish），两处保持一致。
+        PATH = "/run/wrappers/bin:/run/current-system/sw/bin:$HOME/.local/state/nix/profile/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$PATH";
       };
 
       home.stateVersion = "26.05";
+
+      # npm 全局前缀：NixOS / nix-darwin 上默认全局前缀都不可写（/nix/store、
+      # /usr/local），全局装包（bytedcli 这类内网工具，见 devbox 的 npm-globals
+      # timer）只能落到 $HOME 下。bin 目录另外加进了 PATH：fish 见
+      # modules/features/fish，systemd user 见上面的 sessionVariables。
+      #
+      # 写成声明而不是 `npm config set prefix`：后者会把这个文件换成实体文件、
+      # 脱离 Nix（HM 下一次激活会把它挤成 .backup）。要改前缀改这里。
+      home.file.".npmrc".text = ''
+        prefix=${config.home.homeDirectory}/.npm-global
+      '';
     };
 
   flake.droidModules.home =

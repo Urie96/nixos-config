@@ -82,7 +82,7 @@
           set -gx XDG_STATE_HOME ~/.local/state
           set -gx EDITOR nvim
 
-          fish_add_path -g -m /etc/profiles/per-user/$USER/bin ~/.local/bin ~/.local/state/nix/profile/bin /run/wrappers/bin /run/current-system/sw/bin /nix/var/nix/profiles/default/bin "$PNPM_HOME/bin" ~/.cargo/bin /opt/homebrew/bin /opt/homebrew/sbin
+          fish_add_path -g -m /etc/profiles/per-user/$USER/bin ~/.local/bin ~/.local/state/nix/profile/bin /run/wrappers/bin /run/current-system/sw/bin /nix/var/nix/profiles/default/bin "$PNPM_HOME/bin" ~/.npm-global/bin ~/.cargo/bin /opt/homebrew/bin /opt/homebrew/sbin
         '';
 
         functions = lib.mapAttrs' (
