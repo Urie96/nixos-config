@@ -7,13 +7,13 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "tinycast";
-  version = "0.22.0";
+  version = "0.23.0";
 
   # 上游 release 里有两个 dmg：Tinycast-<ver>.dmg 是 arm64-only 的（小一半），
   # Tinycast-Universal-<ver>.dmg 才是给 Intel 的，这里跟 raycast 一样只打 arm64。
   src = fetchurl {
     url = "https://github.com/abue-ammar/tinycast/releases/download/v${finalAttrs.version}/Tinycast-${finalAttrs.version}.dmg";
-    hash = "sha256-76VVdfGuPdgNfb9aznvxAwPuOxoQAa3ooCySWKLCIvg=";
+    hash = "sha256-xWLsiLf3Rd6QDEImcgd2jGbgJmzbbHNX6soIj71sAP0=";
   };
 
   nativeBuildInputs = [
