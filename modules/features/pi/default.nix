@@ -237,8 +237,8 @@ in
             "skill-creator"
             "diagram-design"
             "ffmpeg-skill"
-            # 本仓库自己维护：Seedream 生图（走 ark-proxy，跨宿主通用）
-            "seedream"
+            # 本仓库自己维护：通用生图（Seedream / MiniMax，跨宿主通用）
+            "image-gen"
             # 本仓库自己维护：SearXNG 搜索 + 读页面，替代 rpiv-web-tools 扩展
             "web-tools"
           ] (name: "${nur.skills.${name}}/skills/${name}")
@@ -275,6 +275,7 @@ in
       # 选项，所以剩下的要自己加。
       home.sessionVariables = {
         SEARXNG_URL = "https://search.lubui.com:8443";
+        IMAGE_GEN_PROVIDER = "minimax";
       };
     };
 

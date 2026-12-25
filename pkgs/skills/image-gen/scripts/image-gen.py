@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""seedream — generate or edit one image through an OpenAI-shaped Images API.
+"""image-gen — generate or edit one image through Seedream or MiniMax.
 
-POSTs `<base>/images/generations` (the shape Volcengine Ark speaks, on the
-public API and on gateways that mirror it) and writes the result to a file.
-Deliberately never prints image bytes: the base64 payload is 3-5 MiB and would
-swamp an agent's context, so it only ever reports a path.
+Providers:
+  seedream  Volcengine Ark Images API (OpenAI-shaped)
+  minimax   MiniMax H3-Image API (/images/generations and /images/edits)
 
 Configuration is environment-only, so the caller decides where the credentials
-come from:
+come from. CLI flags override the env for one invocation:
 
-  $ARK_API_KEY   bearer token (required; --api-key overrides)
-  $ARK_BASE_URL  API base (default: Volcengine Ark public API; --base-url overrides)
+  $IMAGE_GEN_PROVIDER  seedream | minimax (default: seedream)
+  $IMAGE_GEN_BASE_URL  API base (default: the provider's public API)
+  $IMAGE_GEN_API_KEY   bearer token (fallback: $ARK_API_KEY for seedream,
+                       $MINIMAX_CN_API_KEY for minimax)
+  $IMAGE_GEN_MODEL     model id (default: the provider's default model)
+
+The script writes the image to disk and prints only its path: base64 payloads
+are 3-5 MiB and would swamp an agent's context.
 
 Exit codes: 0 ok, 1 request/IO error, 2 bad usage or missing configuration.
 """
@@ -28,13 +33,26 @@ import time
 import urllib.error
 import urllib.request
 
-# Versioned Ark id: it is what Volcengine's own docs and catalogues use, and it
-# is accepted by the public API and by gateways that mirror it. Override with
-# --model or $ARK_IMAGE_MODEL for a deployment id (`ep-…`) or another version.
-DEFAULT_MODEL = "doubao-seedream-5-5-261028"
-DEFAULT_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3"
+PROVIDERS = {
+    "seedream": {
+        "default_base_url": "https://ark.cn-beijing.volces.com/api/v3",
+        "default_model": "doubao-seedream-5-5-261028",
+        "base_env": ("IMAGE_GEN_BASE_URL", "ARK_BASE_URL"),
+        "api_key_env": ("IMAGE_GEN_API_KEY", "ARK_API_KEY"),
+        "model_env": ("IMAGE_GEN_MODEL", "ARK_IMAGE_MODEL"),
+    },
+    "minimax": {
+        "default_base_url": "https://api.minimax.cn/v1",
+        "default_model": "MiniMax-H3-Image",
+        "base_env": ("IMAGE_GEN_BASE_URL",),
+        "api_key_env": ("IMAGE_GEN_API_KEY", "MINIMAX_CN_API_KEY"),
+        "model_env": ("IMAGE_GEN_MODEL",),
+    },
+}
+DEFAULT_PROVIDER = "seedream"
 DEFAULT_OUT_DIR = ".pi/images"
-DEFAULT_TIMEOUT = 300.0
+# MiniMax asks clients to wait at least 600s; Seedream is usually much faster.
+DEFAULT_TIMEOUT = 600.0
 
 MAGIC = (
     (b"\x89PNG\r\n\x1a\n", "png", "image/png"),
@@ -64,24 +82,52 @@ class Fail(Exception):
         self.code = code
 
 
-def resolve_api_key(explicit: str | None) -> str:
-    key = (explicit or os.environ.get("ARK_API_KEY") or "").strip()
+def first_env(names: tuple[str, ...]) -> str:
+    for name in names:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    return ""
+
+
+def resolve_provider(explicit: str | None) -> str:
+    name = (explicit or os.environ.get("IMAGE_GEN_PROVIDER") or DEFAULT_PROVIDER).strip().lower()
+    if name not in PROVIDERS:
+        choices = ", ".join(PROVIDERS)
+        raise Fail(f"unknown provider {name!r}; choose one of: {choices}", 2)
+    return name
+
+
+def resolve_api_key(explicit: str | None, provider: str) -> str:
+    key = (explicit or first_env(PROVIDERS[provider]["api_key_env"]) or "").strip()
     if not key:
-        raise Fail("no API key: set ARK_API_KEY or pass --api-key", 2)
+        names = PROVIDERS[provider]["api_key_env"]
+        raise Fail(f"no API key: set {names[0]} or pass --api-key", 2)
     return key
 
 
-def resolve_base_url(explicit: str | None) -> str:
+def resolve_base_url(explicit: str | None, provider: str) -> str:
     base = (
         explicit
-        or os.environ.get("ARK_BASE_URL", "").strip()
-        or DEFAULT_BASE_URL
+        or first_env(PROVIDERS[provider]["base_env"])
+        or PROVIDERS[provider]["default_base_url"]
     )
     base = base.rstrip("/")
     # Accept a bare origin: "--base-url http://host:port" means ".../v1".
     if base.count("/") <= 2:
         base += "/v1"
     return base
+
+
+def resolve_model(explicit: str | None, provider: str) -> str:
+    model = (
+        explicit
+        or first_env(PROVIDERS[provider]["model_env"])
+        or PROVIDERS[provider]["default_model"]
+    ).strip()
+    if not model:
+        raise Fail("model id is empty", 2)
+    return model
 
 
 def data_uri(path: pathlib.Path) -> str:
@@ -115,9 +161,14 @@ def unique_path(path: pathlib.Path) -> pathlib.Path:
     raise Fail(f"cannot find a free filename near {path}", 1)
 
 
-def build_body(args: argparse.Namespace) -> dict:
+def check_dimensions(args: argparse.Namespace) -> None:
+    if bool(args.width) != bool(args.height):
+        raise Fail("--width and --height must be passed together", 2)
+
+
+def build_seedream_body(args: argparse.Namespace, model: str) -> dict:
     body: dict = {
-        "model": args.model,
+        "model": model,
         "prompt": args.prompt,
         # Seedream stamps an "AI 生成" badge by default; opt out explicitly.
         "watermark": False,
@@ -132,6 +183,52 @@ def build_body(args: argparse.Namespace) -> dict:
     if args.seed is not None:
         body["seed"] = args.seed
     return body
+
+
+def minimax_size_fields(args: argparse.Namespace) -> dict:
+    size = args.size
+    if args.width and args.height:
+        size = f"{args.width}x{args.height}"
+    if not size:
+        return {}
+    size = size.strip()
+    low = size.lower()
+    if low == "auto":
+        return {}
+    if low in ("1k", "2k", "4k"):
+        # MiniMax calls the area tiers 1K/2K/4K; the aspect ratio is left to
+        # prompt enhancement unless the caller passed an explicit WxH size.
+        return {"area": low.upper()}
+    if "x" in low:
+        parts = low.split("x")
+        if len(parts) == 2 and all(part.isdigit() for part in parts):
+            return {"size": f"{parts[0]}x{parts[1]}"}
+    raise Fail(f"minimax --size must be 1K/2K/4K or <w>x<h>, got {size!r}", 2)
+
+
+def build_minimax_body(args: argparse.Namespace, model: str) -> dict:
+    if args.seed is not None:
+        raise Fail("--seed is not supported by the minimax provider", 2)
+    body: dict = {
+        "model": model,
+        "prompt": args.prompt,
+        "n": 1,
+        "response_format": "url",
+        "aigc_watermark": False,
+    }
+    body.update(minimax_size_fields(args))
+    if args.ref:
+        body["images"] = [
+            {"image_url": data_uri(pathlib.Path(p).expanduser())} for p in args.ref
+        ]
+    return body
+
+
+def build_request(args: argparse.Namespace, provider: str, model: str) -> tuple[str, dict]:
+    if provider == "seedream":
+        return "/images/generations", build_seedream_body(args, model)
+    path = "/images/edits" if args.ref else "/images/generations"
+    return path, build_minimax_body(args, model)
 
 
 def post(url: str, api_key: str, body: dict, timeout: float) -> dict:
@@ -178,7 +275,14 @@ def pick_item(result: dict) -> dict:
     data = result.get("data") or []
     if not data or not isinstance(data[0], dict):
         raise Fail("upstream response has no data[] image", 1)
-    return data[0]
+    item = data[0]
+    if item.get("error"):
+        error = item["error"]
+        code = error.get("code") or ""
+        message = error.get("message") or "image generation failed"
+        label = f"{code}: " if code else ""
+        raise Fail(f"image generation failed — {label}{message}", 1)
+    return item
 
 
 def resolve_out(args: argparse.Namespace, ext: str) -> pathlib.Path:
@@ -186,23 +290,27 @@ def resolve_out(args: argparse.Namespace, ext: str) -> pathlib.Path:
         out = pathlib.Path(args.out).expanduser()
         if out.is_dir():
             stamp = time.strftime("%Y%m%d-%H%M%S")
-            return out / f"seedream-{stamp}.{ext}"
+            return out / f"image-{stamp}.{ext}"
         return out
     base = pathlib.Path(args.out_dir or DEFAULT_OUT_DIR).expanduser()
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    return base / f"seedream-{stamp}.{ext}"
+    return base / f"image-{stamp}.{ext}"
 
 
 def run(args: argparse.Namespace) -> int:
-    api_key = resolve_api_key(args.api_key)
-    base = resolve_base_url(args.base_url)
-    url = f"{base}/images/generations"
+    provider = resolve_provider(args.provider)
+    api_key = resolve_api_key(args.api_key, provider)
+    base = resolve_base_url(args.base_url, provider)
+    model = resolve_model(args.model, provider)
+    check_dimensions(args)
 
     if args.check:
         # Config only: no request is sent, so this works against any endpoint
         # and cannot spend quota just to answer "where would this go?".
-        print(f"endpoint : {url}")
-        print(f"model    : {args.model}")
+        path = "/images/edits" if provider == "minimax" and args.ref else "/images/generations"
+        print(f"provider : {provider}")
+        print(f"endpoint : {base}{path}")
+        print(f"model    : {model}")
         print(f"api key  : ****{api_key[-4:]} ({len(api_key)} chars)")
         return 0
 
@@ -211,8 +319,10 @@ def run(args: argparse.Namespace) -> int:
     if args.prompt_file:
         args.prompt = pathlib.Path(args.prompt_file).expanduser().read_text(encoding="utf-8")
 
-    body = build_body(args)
-    item = pick_item(post(url, api_key, body, args.timeout))
+    path, body = build_request(args, provider, model)
+    url = f"{base}{path}"
+    result = post(url, api_key, body, args.timeout)
+    item = pick_item(result)
 
     if item.get("b64_json"):
         raw = base64.b64decode(item["b64_json"])
@@ -221,23 +331,25 @@ def run(args: argparse.Namespace) -> int:
     else:
         raise Fail("upstream item carries neither b64_json nor url", 1)
 
-    ext = (item.get("output_format") or "").lower() or sniff(raw)[0]
+    ext = (item.get("output_format") or result.get("output_format") or "").lower()
+    ext = ext or sniff(raw)[0]
     out = unique_path(resolve_out(args, ext))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(raw)
 
-    result = {
+    output = {
+        "provider": provider,
         "path": str(out.resolve()),
         "bytes": len(raw),
         "model": result_model(body, item),
-        "size": item.get("size") or body.get("size"),
-        "usage": None,
+        "size": item.get("size") or body.get("size") or body.get("area"),
+        "usage": result.get("usage"),
     }
     if args.json:
-        print(json.dumps(result, ensure_ascii=False))
+        print(json.dumps(output, ensure_ascii=False))
     else:
-        extra = f" · {result['size']}" if result["size"] else ""
-        print(f"{result['path']} ({len(raw) // 1024} KiB{extra})")
+        extra = f" · {output['size']}" if output["size"] else ""
+        print(f"{output['path']} ({len(raw) // 1024} KiB{extra})")
     return 0
 
 
@@ -247,15 +359,14 @@ def result_model(body: dict, item: dict) -> str:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
-        prog="seedream",
-        description="Generate or edit one image with Seedream (Volcengine Ark).",
+        prog="image-gen",
+        description="Generate or edit one image with Seedream or MiniMax.",
     )
     parser.add_argument("--prompt", help="what to draw, or how to edit the references")
     parser.add_argument("--prompt-file", help="read the prompt from a file (UTF-8)")
     parser.add_argument(
         "--size",
-        help='size token (1K, 1.5K, 2K) or "<w>x<h>"; the gateway rejects '
-        "anything under 921600 total pixels",
+        help='Seedream: 1K/1.5K/2K or "<w>x<h>"; MiniMax: 1K/2K/4K or "<w>x<h>"',
     )
     parser.add_argument("--width", type=int, help="pixel width (with --height)")
     parser.add_argument("--height", type=int, help="pixel height (with --width)")
@@ -266,20 +377,23 @@ def main(argv: list[str]) -> int:
         metavar="IMAGE",
         help="reference image for image-to-image; repeat for several",
     )
-    parser.add_argument("--seed", type=int, help="sampling seed, if the model honours one")
+    parser.add_argument("--seed", type=int, help="sampling seed (Seedream only)")
+    parser.add_argument(
+        "--provider",
+        help=f"seedream or minimax (default: $IMAGE_GEN_PROVIDER or {DEFAULT_PROVIDER})",
+    )
     parser.add_argument(
         "--model",
-        default=os.environ.get("ARK_IMAGE_MODEL") or DEFAULT_MODEL,
-        help="model id or deployment id (default: $ARK_IMAGE_MODEL or " + DEFAULT_MODEL + ")",
+        help="model id (default: $IMAGE_GEN_MODEL or the provider's default)",
     )
     parser.add_argument(
         "--base-url",
-        help=f"API base (default: $ARK_BASE_URL or {DEFAULT_BASE_URL})",
+        help="API base (default: $IMAGE_GEN_BASE_URL or the provider's public API)",
     )
-    parser.add_argument("--api-key", help="bearer token (default: $ARK_API_KEY)")
+    parser.add_argument("--api-key", help="bearer token (default: $IMAGE_GEN_API_KEY)")
     parser.add_argument("--out", help="output file, or an existing directory")
     parser.add_argument("--out-dir", help=f"output directory (default: {DEFAULT_OUT_DIR})")
-    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="seconds (default 300)")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="seconds (default 600)")
     parser.add_argument("--json", action="store_true", help="machine-readable result")
     parser.add_argument("--check", action="store_true", help="print resolved config and stop")
     args = parser.parse_args(argv)
@@ -287,7 +401,7 @@ def main(argv: list[str]) -> int:
     try:
         return run(args)
     except Fail as exc:
-        print(f"seedream: {exc}", file=sys.stderr)
+        print(f"image-gen: {exc}", file=sys.stderr)
         return exc.code
     except KeyboardInterrupt:
         return 130

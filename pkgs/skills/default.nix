@@ -90,9 +90,9 @@ let
     # diagram-design：pin 里已经是「SKILL.md + references/ + scripts/ +
     # assets/」的完整 skill 目录，整份交给 mkSkill，不做改写。
     diagram-design = callPackage ./diagram-design { inherit diagram-design-src; };
-    # seedream：本仓库自己维护的 skill（SKILL.md + 一个打 ark-proxy 的 python
-    # CLI），不 pin 上游，见 pkgs/skills/seedream/default.nix。
-    seedream = callPackage ./seedream { };
+    # image-gen：本仓库自己维护的通用生图 skill（Seedream / MiniMax，
+    # SKILL.md + 一个 python CLI），不 pin 上游，见 pkgs/skills/image-gen/default.nix。
+    image-gen = callPackage ./image-gen { };
     # web-tools：本仓库自己维护，替代 rpiv-web-tools 扩展（只留 SearXNG 搜索 +
     # 读页面两件事），见 pkgs/skills/web-tools/default.nix。
     web-tools = callPackage ./web-tools { };

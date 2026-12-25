@@ -36,7 +36,7 @@
       #
       # EDITOR 则是纯 shell 变量（非 shell 进程读的编辑器都在各自 config 里，比如
       # git 的 core.editor），交互 shell 的唯一来源是 modules/features/fish/default.nix
-      # 的 shellInit（nvim）。系统层这里不再设置：srvos 的 server profile 已经通过
+      # 的 home.sessionVariables（nvim）。系统层这里不再设置：srvos 的 server profile 已经通过
       # `programs.vim.defaultEditor` 给了 `EDITOR=vim`（vim 因此在 systemPackages
       # 里），正好当 `sudo -e`、`crontab -e` 这类非交互场景的兜底。
       environment.sessionVariables = {

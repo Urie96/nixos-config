@@ -27,7 +27,12 @@
   # 原来 wrapper 提供的东西在这里用 Home Manager 的等价选项补回：
   # direnv + nix-direnv、devenv hook、shellInit、conf.d、functions。
   flake.homeModules.fish =
-    { lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       # ./functions 下的每个 *.fish 文件就是一个函数体（不含 `function … end`），
       # 文件名（去掉后缀）就是函数名。
@@ -58,30 +63,7 @@
         # 生成的那些会盖掉它们。
         generateCompletions = false;
 
-        # 这一层只放「只有 shell 才需要」的变量，也是 EDITOR 的唯一来源（系统层
-        # 不再设置 EDITOR：非 shell 进程读的都是各自 config，比如 git 的
-        # core.editor）。
-        #
-        # 用 shellInit 而不是 `home.sessionVariables`：shellInit 每个 fish 进程都
-        # 执行，而 hm-session-vars 带 `__HM_SESS_VARS_SOURCED` guard，被长命父进程
-        # 继承后新 shell 会跳过 source（见 modules/features/pi/default.nix 的教训）。
-        #
-        # HF_ENDPOINT 系统层已经给了（NixOS 是 sessionVariables，darwin /
-        # system-manager 是 variables），这里重复一份只为 nix-on-droid：那边的
-        # sessionVariables 只在 login shell 里 source，`ssh <droid> fish -c` 这种
-        # 非登录路径拿不到。
         shellInit = ''
-          set -gx FZF_DEFAULT_OPTS_FILE ${./fzfrc}
-
-          set -gx HF_ENDPOINT 'https://hf-mirror.com'
-          set -gx LANG 'zh_CN.UTF-8'
-          set -gx PNPM_HOME ~/.local/share/pnpm
-          set -gx XDG_CACHE_HOME ~/.cache
-          set -gx XDG_CONFIG_HOME ~/.config
-          set -gx XDG_DATA_HOME ~/.local/share
-          set -gx XDG_STATE_HOME ~/.local/state
-          set -gx EDITOR nvim
-
           fish_add_path -g -m /etc/profiles/per-user/$USER/bin ~/.local/bin ~/.local/state/nix/profile/bin /run/wrappers/bin /run/current-system/sw/bin /nix/var/nix/profiles/default/bin "$PNPM_HOME/bin" ~/.npm-global/bin ~/.cargo/bin /opt/homebrew/bin /opt/homebrew/sbin
         '';
 
@@ -129,6 +111,37 @@
 
       # devenv 本体（原来由 wrapper 的 runtimePkgs 提供）
       home.packages = [ pkgs.devenv ];
+
+      # 通用环境变量放 `home.sessionVariables`，不塞在 fish 的 shellInit 里：
+      # Home Manager 会把它们生成进 hm-session-vars.sh，由 HM 生成的
+      # fish/config.fish 在 shellInit 之前 source（fish -c 等非交互调用也覆盖），
+      # 同时也能被 pi / pots 这类直接读 `config.home.sessionVariables` 的模块复用。
+      #
+      # 注意：hm-session-vars.sh 用双引号 export，`~` 不会展开，所以这里的路径
+      # 都取 Home Manager 已求值好的绝对路径（XDG 目录直接用 `config.xdg.*Home`，
+      # 默认与原来的 `~/.cache` 等一致）。
+      #
+      # HF_ENDPOINT 系统层已经给了（NixOS 是 sessionVariables，darwin /
+      # system-manager 是 variables），这里仍保留一份给 nix-on-droid：那边的系统
+      # sessionVariables 只在 login shell 里 source，`ssh <droid> fish -c` 这类
+      # 非登录路径靠 HM 的用户级 fish/config.fish 从 home.sessionVariables 拿到。
+      #
+      # 已知代价：hm-session-vars 带 `__HM_SESS_VARS_SOURCED` guard，从已带该
+      # 变量的长命父进程里起的新 shell 不会重新 source；放在 shellInit 则每个 fish
+      # 进程都会重设。这里按 review 统一改为 home.sessionVariables，接受该行为。
+      # fish_add_path 在 shellInit 里，此时 hm-session-vars 已经先 source 过，
+      # `$PNPM_HOME/bin` 仍可用。
+      home.sessionVariables = {
+        FZF_DEFAULT_OPTS_FILE = "${./fzfrc}";
+        HF_ENDPOINT = "https://hf-mirror.com";
+        LANG = "zh_CN.UTF-8";
+        PNPM_HOME = "${config.xdg.dataHome}/pnpm";
+        XDG_CACHE_HOME = config.xdg.cacheHome;
+        XDG_CONFIG_HOME = config.xdg.configHome;
+        XDG_DATA_HOME = config.xdg.dataHome;
+        XDG_STATE_HOME = config.xdg.stateHome;
+        EDITOR = "nvim";
+      };
     };
 
   flake.nixosModules.fish =
