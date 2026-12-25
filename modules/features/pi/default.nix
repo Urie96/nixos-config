@@ -194,6 +194,7 @@ in
           theme = "catppuccin-mocha";
           packages = [
             "${./extensions/notify.ts}"
+            "${./extensions/server-tools.ts}"
           ];
           fullscreenExitOutput = "resume-hint";
 

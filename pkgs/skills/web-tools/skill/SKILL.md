@@ -1,9 +1,24 @@
 ---
 name: web-tools
-description: Search the live web and read pages as text, via the user's own SearXNG instance. Use whenever an answer depends on information outside your training data — current library versions, release notes, changelogs, API docs, error messages, pricing, news, "is X still maintained", "what changed in Y". Also use it for any URL the user hands you (docs page, blog post, GitHub file) and before stating a version number, flag name, or function signature you are not sure about. Search first, then read the two or three results that actually answer the question. Prefer this over answering from memory.
+description: Search the live web and read pages as text, via the user's own SearXNG instance. Use whenever an answer depends on information outside your training data — current library versions, release notes, changelogs, API docs, error messages, pricing, news, "is X still maintained", "what changed in Y". Also use it for any URL the user hands you (docs page, blog post, GitHub file) and before stating a version number, flag name, or function signature you are not sure about. Prefer any available native server-side web search tool (such as web_search or deepseek_web_search) for ordinary requests; use these scripts as the fallback and when you need SearXNG filters, a URL result list, or full page text. Search first, then read the two or three results that actually answer the question. Prefer this over answering from memory.
 ---
 
 # Live web access
+
+## Tool preference
+
+If the active model has a native server-side web search tool — for example
+`web_search` on MiniMax, or `deepseek_web_search` on DeepSeek — prefer it for
+ordinary search requests. Use the scripts below when no native tool is
+available, when you need to read a URL as page text (`url-to-text`), or when
+you need what the server tools do not expose:
+
+- SearXNG filters (`--engines`, `--categories`, `--time-range`, `--lang`);
+- a numbered list of `title / url / snippet` results you can pick from;
+- the full extracted page text via `url-to-text` (for example to quote or
+  compare several pages);
+- a visible record of the search/read steps and sources (some harnesses drop
+  server-tool calls and citations and keep only the final answer).
 
 Two scripts, resolved relative to this skill directory. Both print plain text
 meant to be read, not parsed.
@@ -89,8 +104,9 @@ twice, fetch it once.
   the titles and summaries come through, but the post URLs are not in the HTML,
   so do not invent them. Search for the post title, or ask for the URL.
 
-If the harness also exposes native `web_search` / `web_fetch` tools, either path
-works; the scripts are what expose the SearXNG filters above.
+If the harness also exposes native `web_search` / `web_fetch` tools, prefer the
+native tool for ordinary questions; the scripts are what expose the SearXNG
+filters and the full page text above.
 
 ## Failures worth reporting instead of working around
 
