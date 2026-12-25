@@ -51,7 +51,6 @@
           # SEARXNG_API_KEY（nginx 的 Bearer 校验）是凭据，走 api-keys 的
           # EnvironmentFile，见下面两个 class 模块。
           Environment = [
-            "WEB_SEARCH_PROVIDER=${config.home.sessionVariables.WEB_SEARCH_PROVIDER}"
             "SEARXNG_URL=${config.home.sessionVariables.SEARXNG_URL}"
           ];
         };
