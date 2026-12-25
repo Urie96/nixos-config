@@ -170,8 +170,10 @@ implied, or arbitrary left/right placement the layout doesn't support.
 - `--width` / `--height` — explicit pixel dimensions; pass both together.
 - `--seed` — Seedream only; MiniMax rejects it.
 - `--out` writes to a file (or an existing directory); otherwise the image lands
-  in `./.pi/images/image-<timestamp>.<ext>` relative to the cwd. Existing files
-  are never overwritten: a collision becomes `<name>-v2.<ext>`.
+  in `$TMPDIR/image-gen/image-<timestamp>.<ext>` (usually `/tmp/image-gen/`),
+  so the script works from read-only cwds too. `--out-dir` picks another
+  directory. Existing files are never overwritten: a collision becomes
+  `<name>-v2.<ext>`.
 - `--json` prints `{provider, path, bytes, model, size, usage}` for scripting.
 - There is no `n` and no `quality` knob in this script.
 - Requests are not idempotent: a timeout or retry may generate and bill again.

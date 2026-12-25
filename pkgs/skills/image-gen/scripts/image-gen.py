@@ -29,6 +29,7 @@ import mimetypes
 import os
 import pathlib
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -50,7 +51,9 @@ PROVIDERS = {
     },
 }
 DEFAULT_PROVIDER = "seedream"
-DEFAULT_OUT_DIR = ".pi/images"
+# Default to the temp dir so the script works from read-only cwds (e.g. the
+# nix-store skill directory). Override with --out-dir.
+DEFAULT_OUT_DIR = str(pathlib.Path(tempfile.gettempdir()) / "image-gen")
 # MiniMax asks clients to wait at least 600s; Seedream is usually much faster.
 DEFAULT_TIMEOUT = 600.0
 
