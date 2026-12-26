@@ -17,6 +17,9 @@
 
       stateDir = "/var/lib/papiro";
 
+      oidcGen = config.clan.core.vars.generators.papiro-oidc;
+      oidcCallback = "${publicUrl}/api/auth/oidc/callback";
+
       # —— OCR：ocrmypdf + RapidOCR（PP-OCRv6），替掉内置 tesseract ——
       #
       # 与 modules/services/paperless.nix 里同一个插件（Urie96/ocrmypdf-paddle-plugin）
@@ -98,26 +101,71 @@
       };
     in
     {
-      # 首次启动的 admin 密码。随机生成一次存进 clan vars；用 clan vars get
-      # home-server papiro/admin-password 查看。之后在网页里改密码即可，
-      # PAPIRO_ADMIN_PASSWORD 只在数据库还没有用户时用于 bootstrap。
+      # 首次启动的管理员密码。首次生成时交互输入，存进 clan vars；
+      # 用 clan vars get home-server papiro/admin-password 查看。之后在网页里
+      # 改密码即可，PAPIRO_ADMIN_PASSWORD 只在数据库还没有用户时用于 bootstrap。
       clan.core.vars.generators.papiro = {
+        prompts.admin-password = {
+          description = "Papiro 本地管理员 urie 的登录密码（SSO 之外的兜底账号）";
+          type = "hidden";
+          persist = true;
+        };
         files.admin-password = { };
+      };
+
+      # OIDC 客户端凭据：明文给 papiro（EnvironmentFile），pbkdf2 摘要给 authelia
+      # （它的 YAML 只收摘要，标 secret = false 以便求值期可读）。
+      clan.core.vars.generators.papiro-oidc = {
+        files.client-secret = { };
+        files.client-secret-hash.secret = false;
+        files.env = { };
         runtimeInputs = with pkgs; [
           coreutils
           openssl
+          gnused
         ];
         script = ''
           umask 0077
-          printf '%s' "$(openssl rand -hex 24)" > "$out/admin-password"
+          openssl rand -hex 32 | tr -d '\n' > "$out/client-secret"
+          ${pkgs.authelia}/bin/authelia crypto hash generate pbkdf2 --variant sha512 \
+            --password "$(cat "$out/client-secret")" |
+            sed -n 's/^Digest: //p' | tr -d '\n' > "$out/client-secret-hash"
+          printf 'PAPIRO_OIDC_CLIENT_SECRET=%s\n' "$(cat "$out/client-secret")" > "$out/env"
         '';
       };
+
+      # 注册到 authelia 的 OIDC 客户端。papiro 走标准 OIDC 登录（Authorization Code +
+      # PKCE S256），不挂 nginx forward-auth：那会挡住 /mcp 和 MCP 的 OAuth 端点。
+      my.authelia.oidcClients = [
+        {
+          client_id = "papiro";
+          client_name = "Papiro";
+          client_secret = oidcGen.files.client-secret-hash.value;
+          public = false;
+          # papiro 用 HTTP Basic 把 client_id:client_secret 发给 token endpoint。
+          token_endpoint_auth_method = "client_secret_basic";
+          require_pkce = true;
+          pkce_challenge_method = "S256";
+          redirect_uris = [ oidcCallback ];
+          scopes = [
+            "openid"
+            "profile"
+            "email"
+            "groups"
+          ];
+          authorization_policy = "one_factor";
+          id_token_signed_response_alg = "RS256";
+          access_token_signed_response_alg = "none";
+          # papiro 把 userinfo 当未签名 JSON 解析
+          userinfo_signed_response_alg = "none";
+        }
+      ];
 
       # admin 密码（clan vars）和 DeepSeek key（api-keys 的共享 clan var）
       # 合并成 systemd EnvironmentFile，值不进 nix store。
       sops.templates."papiro.env" = {
         content = ''
-          PAPIRO_ADMIN_USER=admin
+          PAPIRO_ADMIN_USER=urie
           PAPIRO_ADMIN_PASSWORD=${config.sops.placeholder."vars/per-machine/home-server/papiro/admin-password"}
           PAPIRO_LLM_API_KEY=${config.sops.placeholder."vars/shared/deepseek-api-key/key"}
         '';
@@ -158,13 +206,23 @@
           PAPIRO_LLM_MODEL = "deepseek-flash";
           PAPIRO_LLM_AUTO = "true";
           PAPIRO_PUBLIC_URL = publicUrl;
+          PAPIRO_OIDC_ISSUER = config.my.authelia.url;
+          PAPIRO_OIDC_CLIENT_ID = "papiro";
+          PAPIRO_OIDC_SCOPES = "openid profile email groups";
+          PAPIRO_OIDC_NAME = "Authelia";
+          PAPIRO_OIDC_AUTO_REGISTER = "true";
+          PAPIRO_OIDC_DEFAULT_ROLE = "viewer";
+          PAPIRO_OIDC_ADMIN_GROUP = "admin";
           TZ = config.time.timeZone;
         };
 
         serviceConfig = {
           Type = "simple";
           ExecStart = lib.getExe nur.papiro;
-          EnvironmentFile = config.sops.templates."papiro.env".path;
+          EnvironmentFile = [
+            config.sops.templates."papiro.env".path
+            oidcGen.files.env.path
+          ];
 
           DynamicUser = true;
           # /var/lib/papiro 在 btrbk 的 @varlib 里，自动跟着每日快照/备份。
