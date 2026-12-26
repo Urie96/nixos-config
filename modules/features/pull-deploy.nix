@@ -74,6 +74,17 @@ let
             `stateUrl` 默认由它拼出，同时也当 `nix build` 的 substituter 前缀用。
           '';
         };
+
+        onCalendar = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = null;
+          example = "*-*-* 06:00:00";
+          description = ''
+            systemd `OnCalendar` 表达式（按本机时区，例如 `*-*-* 06:00:00` = 每天
+            本地 06:00）。设了就用它触发（`Persistent = true`：错过的那次开机后补），
+            不再用 `intervalMinutes`。只对 system-manager（devbox）的 timer 生效。
+          '';
+        };
       };
     };
 
@@ -316,11 +327,19 @@ in
 
         systemd.timers.pull-deploy = {
           wantedBy = [ "timers.target" ];
-          timerConfig = {
-            OnBootSec = "10min";
-            OnUnitActiveSec = "${toString cfg.intervalMinutes}min";
-            RandomizedDelaySec = "5min";
-          };
+          timerConfig =
+            if cfg.onCalendar != null then
+              {
+                OnCalendar = cfg.onCalendar;
+                # 到点时机器没开着的话，开机后补跑一次
+                Persistent = true;
+              }
+            else
+              {
+                OnBootSec = "10min";
+                OnUnitActiveSec = "${toString cfg.intervalMinutes}min";
+                RandomizedDelaySec = "5min";
+              };
         };
       };
     };
