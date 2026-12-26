@@ -25,8 +25,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "Urie96";
     repo = "papiro";
-    rev = "46ec72999c60a840439db43252c181ae80d000ec";
-    hash = "sha256-uowV13ov5eymqAJgyp9lqd/naqSAFjeu1SU9NXgmx5U=";
+    rev = "e091af2980e950b018fc359fd772a163c5dc5843";
+    hash = "sha256-wEYO6BmtYdMd9Xbe8o4Bvbyke0D0I2JjoCdqsGUBMUI=";
   };
 
   npmDeps = fetchNpmDeps {
@@ -34,7 +34,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     hash = "sha256-CSwsM/ziiqgzbdOsi8DXXcd+A7GNIXt6Ko61v5jK4m0=";
   };
 
-  cargoHash = "sha256-tW3wFmuBOYd0lJ+N6H3QOksQojNFWWcDxfbBlnRfrsk=";
+  cargoHash = "sha256-If6TWkU+YaHV1xOSparY/GfOrbTikf0uGfP60KiL7UE=";
 
   nativeBuildInputs = [
     nodejs
