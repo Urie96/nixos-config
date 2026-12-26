@@ -162,9 +162,6 @@ let
       # Manager 的 programs.rclone（见 modules/features/rclone.nix），mitmproxy 走
       # Home Manager 的 home.packages（见 modules/features/mitmproxy）。
       nur.lazydeck
-      # ffmpeg-skill 5.x 的 Rust CLI（SKILL.md 让 agent 直接跑 `ffmpeg-skill …`，要在 PATH 上）；
-      # 说明书本身由 flake.skills.ffmpeg-skill 提供（modules/features/pi/default.nix 的 skills 列表）
-      nur.ffmpeg-skill
 
       yq-go
       msmtp

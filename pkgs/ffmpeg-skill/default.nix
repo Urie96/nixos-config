@@ -19,17 +19,17 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "ffmpeg-skill";
-  version = "5.0.0";
+  version = "5.2.0";
 
   src = fetchFromGitHub {
     owner = "kajisho5";
     repo = "ffmpeg-skill";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-kL07wGptEAuX7LWjUX5sMujcxUCnTGc/yIG7A1jrs4s=";
+    hash = "sha256-1fkGnxoKigBIx9nrltHvILUthta+m+CaMHuKDuqMdm8=";
   };
 
   # Cargo.lock 在仓库根；cargoHash 由 nix 在首次构建时从 lock 算出来
-  cargoHash = "sha256-iplXFpHXz/dGiz6xu0H8uW8Fcdo7JEUh1f3IsZzeLN4=";
+  cargoHash = "sha256-XCEevAgj2oE490xORoonWexPPAmctNUgn4Nc8fh3f7A=";
 
   # 上游的测试要真的 ffmpeg 与样例素材，CI 里不跑（nixpkgs 也没这个包）
   doCheck = false;
@@ -44,7 +44,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     description = "Pinned ffmpeg-skill 5.x CLI (Rust, built from source) and its agent SKILL.md";
     homepage = "https://github.com/kajisho5/ffmpeg-skill";
     license = lib.licenses.mit;
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.all;
     mainProgram = "ffmpeg-skill";
   };
 })

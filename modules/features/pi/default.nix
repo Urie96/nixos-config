@@ -167,6 +167,7 @@ in
       # `flake.{nixos,darwin,sys}Modules.rea`（见 modules/features/rea.nix）。
       home.packages = with pkgs; [
         nur.obscura
+        nur.ffmpeg-skill
         agent-browser
         lark-cli
       ];
