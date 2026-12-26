@@ -9,9 +9,10 @@
   poppler-utils,
 }:
 /*
-  Papiro: self-hosted document archive (single Rust binary with embedded web UI).
-  The frontend (Vite + Preact, package.json at repo root) is built first into
-  web/dist, which src/main.rs embeds with include_bytes!.
+  Papiro: self-hosted document archive (Rust API + Vite/Preact web UI).
+  The frontend (package.json at repo root) is built into web/dist and installed
+  to share/papiro/web; nginx serves it directly, while the Rust binary only
+  exposes the API, MCP, OAuth and public share endpoints.
 
   Runtime OCR is external (PAPIRO_OCR_SCRIPT); the NixOS module supplies the
   ocrmypdf/RapidOCR wrapper. poppler-utils is needed at runtime for previews
@@ -41,8 +42,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
     makeWrapper
   ];
 
-  # npmConfigHook installs node_modules during postPatch; build the UI before
-  # cargo compiles the binary (which include_bytes!s web/dist).
+  # npmConfigHook installs node_modules during postPatch; build the UI so it can
+  # be installed to share/papiro/web for nginx.
   preBuild = ''
     # 让 libsqlite3-sys 编译 crate 自带的 sqlite（Cargo.toml 里是 bundled），
     # 不依赖 nixpkgs 的 system sqlite / pkg-config。
@@ -52,6 +53,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   '';
 
   postInstall = ''
+    mkdir -p $out/share/papiro/web
+    cp -r web/dist/. $out/share/papiro/web/
     wrapProgram $out/bin/papiro \
       --prefix PATH : ${lib.makeBinPath [ poppler-utils ]}
   '';

@@ -17,8 +17,36 @@
 
       stateDir = "/var/lib/papiro";
 
+      # 前端 dist 由 nix 包安装到 share/papiro/web，nginx 直接作为静态文件提供；
+      # Rust 二进制只处理 API、MCP、OAuth 和公开分享链接。
+      webRoot = "${nur.papiro}/share/papiro/web";
+
       oidcGen = config.clan.core.vars.generators.papiro-oidc;
       oidcCallback = "${publicUrl}/api/auth/oidc/callback";
+
+      papiroProxy = {
+        proxyPass = "http://127.0.0.1:${toString port}";
+        proxyWebsockets = true;
+
+        # 和 paperless 一样把带端口的 Host 传给后端：papiro 用
+        # X-Forwarded-Host / Host 拼链接预览和 OAuth 回调地址，而 nginx 的
+        # recommendedProxySettings 只传不带端口的 $host。
+        recommendedProxySettings = false;
+        extraConfig = ''
+          proxy_set_header Host $host:$server_port;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          proxy_set_header X-Forwarded-Host $host:$server_port;
+          proxy_set_header X-Forwarded-Server $host;
+          proxy_redirect off;
+
+          # 上传大 PDF / SSE 事件流都别被缓冲或默认超时掐掉
+          proxy_buffering off;
+          proxy_read_timeout 300s;
+          proxy_send_timeout 300s;
+        '';
+      };
 
       # —— OCR：ocrmypdf + RapidOCR（PP-OCRv6），替掉内置 tesseract ——
       #
@@ -265,28 +293,30 @@
 
         # 不挂 authelia forward-auth：papiro 自己有登录/Token/MCP OAuth，
         # 套门禁会挡住 MCP 的 OAuth 回调与 Bearer token 客户端。
-        locations."/" = {
-          proxyPass = "http://127.0.0.1:${toString port}";
-          proxyWebsockets = true;
+        locations = {
+          # 前端静态文件 + SPA fallback；index.html 的 %ORIGIN% 换成公开地址。
+          "/" = {
+            root = webRoot;
+            index = "index.html";
+            tryFiles = "$uri $uri/ /index.html";
+            extraConfig = ''
+              add_header X-Content-Type-Options nosniff always;
+              add_header X-Frame-Options SAMEORIGIN always;
+              add_header Referrer-Policy same-origin always;
+              sub_filter '%ORIGIN%' '${publicUrl}';
+              sub_filter_types text/html;
+              sub_filter_once off;
+            '';
+          };
 
-          # 和 paperless 一样把带端口的 Host 传给后端：papiro 用
-          # X-Forwarded-Host / Host 拼链接预览和 OAuth 回调地址，而 nginx 的
-          # recommendedProxySettings 只传不带端口的 $host。
-          recommendedProxySettings = false;
-          extraConfig = ''
-            proxy_set_header Host $host:$server_port;
-            proxy_set_header X-Real-IP $remote_addr;
-            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
-            proxy_set_header X-Forwarded-Host $host:$server_port;
-            proxy_set_header X-Forwarded-Server $host;
-            proxy_redirect off;
-
-            # 上传大 PDF / SSE 事件流都别被缓冲或默认超时掐掉
-            proxy_buffering off;
-            proxy_read_timeout 300s;
-            proxy_send_timeout 300s;
-          '';
+          # 这些前缀交给 papiro 后端。
+          "/api/" = papiroProxy;
+          "/mcp" = papiroProxy;
+          "/mcp/" = papiroProxy;
+          "/oauth/" = papiroProxy;
+          "/.well-known/" = papiroProxy;
+          "/s/" = papiroProxy;
+          "/b/" = papiroProxy;
         };
       };
     };
