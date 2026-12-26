@@ -107,6 +107,10 @@
     "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/paperless-dark.svg",
     "hash": "sha256-6Mam5Bg4nKm38+z9g4eaEItY7mCPzaIiKzalE1R9jbI="
   },
+  "papiro": {
+    "url": "https://github.com/Urie96/papiro/raw/refs/heads/main/web/public/assets/icon.svg",
+    "hash": "sha256-gj08vznajS0aEi2KF4nQjkZ9OlVinoFnGSIycNa46xk="
+  },
   "radicale": {
     "url": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/radicale.svg",
     "hash": "sha256-gFC+Re6xo/zoCV2Ax0DWBVwm48tZ0QWIum/TOSz41Nc="

@@ -36,6 +36,7 @@
       monitoring
       immich
       paperless
+      papiro
       jellyfin-server
       love-yue
       interval-web
