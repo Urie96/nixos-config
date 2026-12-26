@@ -13,7 +13,8 @@
       # /etc/profile.d/nix-on-droid-session-init.sh，而这份文件在 fish 的 login
       # 分支里才被 fenv source（见 modules/features/fish/default.nix 文件头），所以
       # 对 `ssh <droid> cmd` 这类非登录会话无效。HF_ENDPOINT 属于「尽量哪都有」的
-      # 变量，fish shellInit 里另有一份兜底；EDITOR 则只在 shell 层
+      # 变量，另有 fish 的 home.sessionVariables 一份兜底（HM 生成的
+      # fish/config.fish 对 `fish -c` 也生效）；EDITOR 则只在 shell 层
       # （modules/features/fish/default.nix），这里不再设置。
       environment.sessionVariables = {
         SHELL = config.user.shell;

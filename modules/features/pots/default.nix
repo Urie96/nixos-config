@@ -17,6 +17,7 @@
   flake.homeModules.pots =
     {
       config,
+      lib,
       self',
       ...
     }:
@@ -44,16 +45,15 @@
           TimeoutStopSec = 30;
           OOMPolicy = "continue";
 
-          # SearXNG 后端：不是凭据，不进 sops，也不该只靠 fish 的 set -gx（unit 的
-          # 父进程是 systemd --user，不是 shell）。值直接取 pi 那份
-          # `home.sessionVariables`（modules/features/pi，每个 class 的 base 都 import
-          # 了 pi），保证 unit 和交互 shell 里是同一个后端、不会漂。
-          # SEARXNG_API_KEY（nginx 的 Bearer 校验）是凭据，走 api-keys 的
+          # 非凭据的运行配置（SEARXNG_URL、IMAGE_GEN_PROVIDER 等）全部从
+          # `home.sessionVariables` 透传进 unit：unit 的父进程是 systemd --user，
+          # 不是 shell，拿不到 hm-session-vars.sh，也不该只靠 fish 的 set -gx。
+          # 这样 pi / scene 里改一处，交互 shell 和 pots 就是同一份值，不会漂。
+          # 凭据（SEARXNG_API_KEY、模型 key）不进这里，走 api-keys 的
           # EnvironmentFile，见下面两个 class 模块。
-          Environment = [
-            "WEB_SEARCH_PROVIDER=${config.home.sessionVariables.WEB_SEARCH_PROVIDER}"
-            "SEARXNG_URL=${config.home.sessionVariables.SEARXNG_URL}"
-          ];
+          Environment = lib.mapAttrsToList (
+            name: value: "${name}=${toString value}"
+          ) (lib.filterAttrs (_: value: value != null) config.home.sessionVariables);
         };
         Install.WantedBy = [ "default.target" ];
       };

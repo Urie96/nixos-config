@@ -98,10 +98,10 @@
                 pullDeploy = {
                   enable = true;
                   machine = "devbox";
-                  # 一天一次（杨锐 2026-12-23 要求）。之前是默认 30 分钟一轮，切换
-                  # 太频繁：本地手动 system-manager switch 后，30 分钟内就会被按
-                  # 缓存里的旧清单再切回去。
-                  intervalMinutes = 1440;
+                  # 每天中国时间早上 6:00 触发（杨锐 2026-12-26 要求；之前是
+                  # intervalMinutes = 1440，一天一次但从上次激活算起，时间会漂）。
+                  # 本机时区 Asia/Shanghai，OnCalendar 按本地时区解释。
+                  onCalendar = "*-*-* 06:00:00";
                 };
 
                 # devbox 的 clan vars secret 直接从 generator 声明算（不看 vars/ 目录）：

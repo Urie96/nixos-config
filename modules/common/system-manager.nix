@@ -37,8 +37,8 @@
         #     拿到的就是这份。
         # 它拿不到的东西：sshd（主机管，没有 pam_env 条目）里的非交互
         # `ssh devbox cmd`。
-        # EDITOR 是纯 shell 变量，由 modules/features/fish/default.nix 的 shellInit
-        # 提供。
+        # EDITOR 是纯 shell 变量，由 modules/features/fish/default.nix 的
+        # home.sessionVariables 提供。
         environment.variables = {
           HF_ENDPOINT = "https://hf-mirror.com";
         };

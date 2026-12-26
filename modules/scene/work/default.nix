@@ -1,75 +1,86 @@
 { lib, self, ... }:
 let
 
-  work-common = {
-    # 个人身份是 modules/features/git.nix 里的 mkDefault，这里直接覆盖成公司身份
-    # （原来是 wrappers.git.settings.user）。`hm` 是 home-manager 当前主用户配置的别名。
-    hm = {
-      programs.git.settings.user = {
-        name = "yangrui.0";
-        email = "yangrui.0@bytedance.com";
+  # work-common 同时被 nix-darwin（work-macbook）和 system-manager（devbox）的机器
+  # import，所以它是**系统级**模块；pi 的 models.json 在 home-manager 那层，脚本要用的
+  # pkgs 和路径在这里先算好再塞进 `hm`。
+  work-common =
+    { config, pkgs, ... }:
+    let
+      # ark-proxy（本机 LLM 代理）的地址。fish 的 shellInit 里也是这个端口，两处要一致。
+      arkBaseUrl = "http://127.0.0.1:18222/v1";
+
+      # models.json 的位置从 home-manager 的 configDir 取（默认 ~/.pi/agent），不写死。
+      piAgentDir =
+        config.home-manager.users.${config.my.mainUser.name}.programs.pi-coding-agent.configDir;
+
+      # 生成逻辑在本目录（普通 bash + jq，能直接看、也能直接跑）：这里只把路径类的
+      # 值钉成构建时的值，脚本自己也有默认值。
+      piArkModels = pkgs.writeShellApplication {
+        name = "pi-ark-models";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.curl
+          pkgs.jq
+        ];
+        text = ''
+          export PI_ARK_MODELS_OUT=${piAgentDir}/models.json
+          export PI_ARK_MODELS_URL=${arkBaseUrl}/models
+          export PI_ARK_MODELS_JQ=${./pi-ark-models.jq}
+        ''
+        + builtins.readFile ./pi-ark-models.sh;
       };
-
-      programs.fish.shellInit = ''
-        set -gx WORK "1"
-
-        # pnpm 装的 bytedcli 启动时会 merge 系统 CA（dist/utils/http/system_ca.js 的
-        # ensureSystemCaCertificates → tls.getCACertificates('system')）。nixpkgs 的
-        # openssl 把默认 CA 目录编译成 store 里不存在的 <openssl>/etc/ssl/certs，
-        # 于是每条命令都往 stderr 打 "Cannot open directory … to load OpenSSL
-        # certificates."。这个开关跳过那次 merge，warning 消失（Node 仍用自带根证书）。
-        set -gx BYTEDCLI_DISABLE_SYSTEM_CA_MERGE 1
-
-        if test -r "$HOME/.cache/ark-proxy/token"
-            set -gx ARK_API_KEY (string trim < "$HOME/.cache/ark-proxy/token")
-            set -gx ARK_BASE_URL http://127.0.0.1:18222/v1
-        end
-      '';
-
-      # 同一个开关给非 shell 的消费方：HM 把 sessionVariables 写进
-      # ~/.config/environment.d/10-home-manager.conf，由 systemd --user 在启动 /
-      # daemon-reload 时读取（机制见 modules/home/home.nix 里 PATH 的注释）。
-      # macOS 没有 systemd，这个文件不会被读，留着无害。
-      systemd.user.sessionVariables.BYTEDCLI_DISABLE_SYSTEM_CA_MERGE = "1";
-
-      # pi 是 home-manager 模块（modules/features/pi/default.nix），覆盖点在
-      # hm.programs.pi-coding-agent。
-      programs.pi-coding-agent = {
-        settings = {
-          defaultModel = lib.mkForce "ep-20261120164206-s7lsp";
-          defaultProvider = lib.mkForce "ark";
-          enabledModels = [ "ark/*" ];
+    in
+    {
+      # 个人身份是 modules/features/git.nix 里的 mkDefault，这里直接覆盖成公司身份
+      # （原来是 wrappers.git.settings.user）。`hm` 是 home-manager 当前主用户配置的别名。
+      hm = {
+        programs.git.settings.user = {
+          name = "yangrui.0";
+          email = "yangrui.0@bytedance.com";
         };
-        models.providers.ark = {
-          api = "openai-responses";
-          apiKey = "$ARK_API_KEY";
-          baseUrl = "http://127.0.0.1:18222/v1";
-          models = [
-            {
-              id = "ep-20261120164206-s7lsp";
-              name = "deepseek-flash";
-              contextWindow = 1000000;
-              input = [
-                "text"
-                "image"
-              ];
-              reasoning = true;
-            }
-            {
-              contextWindow = 1000000;
-              name = "gpt-6.2-sol";
-              id = "ep-20261120145837-mv2p5";
-              input = [
-                "text"
-                "image"
-              ];
-              reasoning = true;
-            }
-          ];
+
+        programs.fish.shellInit = ''
+          if test -r "$HOME/.cache/ark-proxy/token"
+              set -gx ARK_API_KEY (string trim < "$HOME/.cache/ark-proxy/token")
+              set -gx ARK_BASE_URL http://127.0.0.1:18222/v1
+          end
+        '';
+
+        home.sessionVariables = {
+          IMAGE_GEN_PROVIDER = lib.mkForce "seedream";
+          BYTEDCLI_DISABLE_SYSTEM_CA_MERGE = "1";
+          WORK = "1";
+        };
+
+        # pi 是 home-manager 模块（modules/features/pi/default.nix），覆盖点在
+        # hm.programs.pi-coding-agent。
+        programs.pi-coding-agent = {
+          settings = {
+            defaultModel = lib.mkForce "deepseek-v4.1-flash-1214";
+            defaultProvider = lib.mkForce "ark";
+            enabledModels = [ "ark/*" ];
+          };
+          # providers.ark 的模型清单**不**写在这里：programs.pi-coding-agent.models 会落成
+          # ~/.pi/agent/models.json 的只读软链，而 ep-* 端点会换，所以改成上面的激活
+          # 脚本按 ark-proxy 的 /v1/models 现算。
+        };
+
+        # 手动重算 models.json 用（激活只在切换时跑一次）：`pi-ark-models`。
+        home.packages = [ piArkModels ];
+
+        # 必须排在 linkGeneration 之后：home.file 的软链和旧代清理都在那一步。
+        # 末尾的 `|| true` 是第二层保险：激活脚本是 `set -eu`，这一步失败不该把整次
+        # 切换（以及后面的 reloadSystemd）搞挂 —— 模型清单只是锦上添花。
+        home.activation.piArkModels = {
+          after = [ "linkGeneration" ];
+          before = [ ];
+          data = ''
+            run ${piArkModels}/bin/pi-ark-models || true
+          '';
         };
       };
     };
-  };
 
   # ── work-macbook 把自己的 IP 上报给 devbox ────────────────────────────────
   #

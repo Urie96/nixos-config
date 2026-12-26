@@ -12,5 +12,3 @@
 #
 # To mirror everything tagged with the npm `pi-package` keyword instead of this
 # list, run `node pkgs/piExtensions/generate.mjs --all` (see --help).
-
-@juicesharp/rpiv-web-tools

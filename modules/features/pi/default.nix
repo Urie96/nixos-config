@@ -167,6 +167,7 @@ in
       # `flake.{nixos,darwin,sys}Modules.rea`（见 modules/features/rea.nix）。
       home.packages = with pkgs; [
         nur.obscura
+        nur.ffmpeg-skill
         agent-browser
         lark-cli
       ];
@@ -193,8 +194,8 @@ in
           ];
           theme = "catppuccin-mocha";
           packages = [
-            "${nur.piExtensions.juicesharp-rpiv-web-tools}"
             "${./extensions/notify.ts}"
+            "${./extensions/server-tools.ts}"
           ];
           fullscreenExitOutput = "resume-hint";
 
@@ -238,8 +239,8 @@ in
             "skill-creator"
             "diagram-design"
             "ffmpeg-skill"
-            # 本仓库自己维护：Seedream 生图（走 ark-proxy，跨宿主通用）
-            "seedream"
+            # 本仓库自己维护：通用生图（Seedream / MiniMax，跨宿主通用）
+            "image-gen"
             # 本仓库自己维护：SearXNG 搜索 + 读页面，替代 rpiv-web-tools 扩展
             "web-tools"
           ] (name: "${nur.skills.${name}}/skills/${name}")
@@ -266,20 +267,17 @@ in
         };
       };
 
-      # rpiv-web-tools 的 SearXNG 后端 + 关掉 pi 启动时对 pi.dev 的请求
-      # （版本检查 + 模型目录刷新）。环境变量优先于
-      # ~/.config/rpiv-web-tools/config.json，所以这里声明一次就够了，
-      # `/web-tools` 写出来的文件不会盖掉这两个值。
+      # web-tools skill 的 SearXNG 实例地址。
       #
       # SEARXNG_API_KEY 不在这里：它来自 modules/features/api-keys.nix 的 clan
       # 共享 vars（`set -gx` 进 fish，所有机器同一份），服务端由 nginx 校验。
-      # 注意 provider 只支持 `Authorization: Bearer`，所以搜索端不要改成 basic auth。
+      # 搜索脚本用 `Authorization: Bearer`，所以搜索端不要改成 basic auth。
       # PI_TELEMETRY=0 / PI_SKIP_VERSION_CHECK=1 已经由 llm-agents 的 package
       # wrapper 设好（见该 package.nix 的 postInstall），上游 HM 模块没有 env
       # 选项，所以剩下的要自己加。
       home.sessionVariables = {
-        WEB_SEARCH_PROVIDER = "searxng";
         SEARXNG_URL = "https://search.lubui.com:8443";
+        IMAGE_GEN_PROVIDER = "minimax";
       };
     };
 

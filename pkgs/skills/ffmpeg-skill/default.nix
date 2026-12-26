@@ -1,18 +1,12 @@
-# ffmpeg-skill 的 skill 包：把 pkgs/ffmpeg-skill 那个 pin 的 payload（SKILL.md +
-# scripts/ + references/ + templates/ + mcp/ + docs/contract.md + package.json）
-# 原样装成 `$out/skills/ffmpeg-skill`。
+# ffmpeg-skill 的 skill 包：把 pkgs/ffmpeg-skill 那个 pin 的
+# `$out/skills/ffmpeg-skill`（5.x 只有一份 12K 的 SKILL.md，讲 `ffmpeg-skill edit …`
+# 这些命令用法）装成 `$out/skills/ffmpeg-skill`。
 #
-# 不做任何改写是有意的：
-# - SKILL.md 里的调用形式是 `python3 <skill-dir>/scripts/<tool>.py`，
-#   `scripts/_contract.py` 用 `ROOT = HERE.parent` 定位自己的根，再读 ROOT 下的
-#   package.json / SKILL.md / references/requests.md —— 少一层或多一层目录都会
-#   把版本和 references 的路径弄丢，所以整个 payload 就是 skill 目录本身；
-# - 不加 shell wrapper、不动 shebang：解释器用宿主的 python3（3.10+，纯标准库），
-#   ffmpeg/ffprobe 由脚本从 PATH 解析（见 pkgs/ffmpeg-skill 顶部的运行期依赖说明）。
-#   pi 一类 harness 是在普通 shell 里跑这条命令的，和用户在终端里跑的是同一条。
-#
-# 用它的方式：`${nur.skills.ffmpeg-skill}/skills/ffmpeg-skill`（pi 的 skills 选项
-# 就是这么指过来的）。
+# 5.x 起上游从「python 脚本 + references」改成「Rust CLI + 一份 SKILL.md」：
+# SKILL.md 让 agent 直接跑 `ffmpeg-skill …`（PATH 上的命令），所以这个包只管
+# 说明书；CLI 本身由 pkgs/ffmpeg-skill 装到 `$out/bin/ffmpeg-skill`，并在
+# modules/scene/pkgsets.nix 里和 ffmpeg-headless 一起进系统 PATH。
+# （4.x 时代的 scripts/ + references/ + package.json 不再存在，别照旧路径去找。）
 {
   lib,
   ffmpeg-skill-src,
@@ -21,16 +15,12 @@
 
 mkSkill {
   name = "ffmpeg-skill";
-  src = ffmpeg-skill-src;
+  src = "${ffmpeg-skill-src}/skills/ffmpeg-skill";
 
   meta = {
-    description = "Agent skill: edit video and audio with local FFmpeg (41 tools, contract-derived)";
+    description = "Agent skill: edit video and audio with local FFmpeg (ffmpeg-skill 5.x CLI)";
     homepage = "https://github.com/kajisho5/ffmpeg-skill";
     license = lib.licenses.mit;
     platforms = lib.platforms.all;
-    # 只产出 skill 文件，不往 PATH 装 ffmpeg/ffprobe：宿主环境要有
-    # FFmpeg 6.1+（带 drawtext/subtitles/zscale）和 python3 3.10+，
-    # 缺什么跑 `scripts/_contract.py doctor` 会列出来（nixos-config 里是
-    # environment.systemPackages 的 ffmpeg 提供的）。
   };
 }
