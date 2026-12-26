@@ -1,8 +1,6 @@
-# 上游 https://github.com/kajisho5/ffmpeg-skill 5.x 是一份 Rust 写的 CLI：
-# 从 npm 包 `ffmpeg-skill` 分发 —— `programs/<platform>.br` 是 brotli 压的
-# 静态可执行文件，`bin/ffmpeg-skill.js` 只是把它解压出来再 spawn。
-# 所以这里装两样东西：
-#   $out/bin/ffmpeg-skill             解压出来的静态二进制（运行时只要 PATH 上有 ffmpeg）
+# 上游 https://github.com/kajisho5/ffmpeg-skill 5.x 是 Rust 写的 CLI（crates.io 依赖，
+# 无 git 依赖），从源码编译。装两样东西：
+#   $out/bin/ffmpeg-skill             编译出来的二进制（运行时只要 PATH 上有 ffmpeg）
 #   $out/skills/ffmpeg-skill/SKILL.md 上游给 agent 的说明书（讲 `ffmpeg-skill edit …` 那些用法）
 # skill 本体在 pkgs/skills/ffmpeg-skill（把 $out/skills/ffmpeg-skill 装成 skill）。
 #
@@ -12,50 +10,41 @@
 # 必须叫 `ffmpeg-skill`。
 #
 # 运行期依赖：ffmpeg / ffprobe 要在 PATH 上（由 modules/scene/pkgsets.nix 的
-# ffmpeg-headless 提供）。二进制是 static-pie，没有别的共享库依赖。
+# ffmpeg-headless 提供）。
 {
   lib,
-  stdenvNoCC,
-  fetchurl,
-  brotli,
+  rustPlatform,
+  fetchFromGitHub,
 }:
 
-stdenvNoCC.mkDerivation (finalAttrs: {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "ffmpeg-skill";
   version = "5.0.0";
 
-  src = fetchurl {
-    url = "https://registry.npmjs.org/ffmpeg-skill/-/ffmpeg-skill-${finalAttrs.version}.tgz";
-    hash = "sha256-WeqLuL17Tg5NAUgGsz5FacemYJFcg8usyCN7ocWGB3w=";
+  src = fetchFromGitHub {
+    owner = "kajisho5";
+    repo = "ffmpeg-skill";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-kL07wGptEAuX7LWjUX5sMujcxUCnTGc/yIG7A1jrs4s=";
   };
 
-  nativeBuildInputs = [ brotli ];
-  dontConfigure = true;
-  dontBuild = true;
-  dontUnpack = true;
+  # Cargo.lock 在仓库根；cargoHash 由 nix 在首次构建时从 lock 算出来
+  cargoHash = "sha256-iplXFpHXz/dGiz6xu0H8uW8Fcdo7JEUh1f3IsZzeLN4=";
 
-  installPhase = ''
-    runHook preInstall
+  # 上游的测试要真的 ffmpeg 与样例素材，CI 里不跑（nixpkgs 也没这个包）
+  doCheck = false;
 
-    mkdir -p $out/bin $out/skills/ffmpeg-skill unpacked
-    tar xzf $src -C unpacked \
-      package/programs/linux-x64.br \
-      package/skills/ffmpeg-skill/SKILL.md \
-      package/LICENSE
-
-    brotli -d -c unpacked/package/programs/linux-x64.br > $out/bin/ffmpeg-skill
-    chmod 755 $out/bin/ffmpeg-skill
-
-    install -m644 unpacked/package/skills/ffmpeg-skill/SKILL.md $out/skills/ffmpeg-skill/
-    install -m644 unpacked/package/LICENSE $out/
-
-    runHook postInstall
+  postInstall = ''
+    mkdir -p $out/skills/ffmpeg-skill
+    install -m644 skills/ffmpeg-skill/SKILL.md $out/skills/ffmpeg-skill/
+    install -m644 LICENSE $out/
   '';
 
   meta = {
-    description = "Pinned ffmpeg-skill 5.x CLI (static Rust binary) and its agent SKILL.md";
+    description = "Pinned ffmpeg-skill 5.x CLI (Rust, built from source) and its agent SKILL.md";
     homepage = "https://github.com/kajisho5/ffmpeg-skill";
     license = lib.licenses.mit;
-    platforms = [ "x86_64-linux" ];
+    platforms = lib.platforms.linux;
+    mainProgram = "ffmpeg-skill";
   };
 })
