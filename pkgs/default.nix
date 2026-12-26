@@ -82,6 +82,7 @@ in
   llm-api-proxy = pkgs.callPackage ./llm-api-proxy { };
   kosync = pkgs.callPackage ./kosync { };
   ownfoil = pkgs.callPackage ./ownfoil { };
+  papiro = pkgs.callPackage ./papiro { };
   fira-code-italic = pkgs.callPackage ./fira-code-italic { };
   fira-mono-italic = pkgs.callPackage ./fira-mono-italic { };
   obscura = pkgs.callPackage ./obscura { };

@@ -233,6 +233,12 @@
                   icon = localIcon "paperless-ngx";
                   url = "https://paperless.lubui.com:8443";
                 })
+                (ifEnabled (config.systemd.services ? papiro) {
+                  title = "Papiro";
+                  description = "轻量文档扫描归档";
+                  icon = localIcon "papiro";
+                  url = "https://papiro.lubui.com:8443";
+                })
                 (always {
                   title = "Code Notes";
                   description = "我的笔记";
