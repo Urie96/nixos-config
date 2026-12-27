@@ -24,15 +24,15 @@
       stash
       snapserver
       netease-cloud-music-api
-      apple-music-api
+      # apple-music-api
       esphome
       translate-server
       ddns-go
       vaultwarden
-      rsshub
+      # rsshub
       memos
       ntfy
-      pairdrop
+      # pairdrop
       monitoring
       immich
       paperless
@@ -52,11 +52,11 @@
       searx
       # calibre
       bookorbit
-      kosync
+      # kosync
       ownfoil
       tgdl
       yt-dlp-web-ui
-      xiaozhi-server-rs
+      # xiaozhi-server-rs
       # pi-server
     ];
   };

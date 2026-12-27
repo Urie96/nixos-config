@@ -30,7 +30,10 @@ out_pdf="${out_prefix}.pdf"
 out_txt="${out_prefix}.txt"
 mkdir -p "$(dirname "$out_prefix")"
 
-args=(--skip-text -l "$LANGS")
+# --output-type pdf: avoid OCRmyPDF's default PDF/A conversion via Ghostscript.
+# Ghostscript rewrites skipped pages and mangles some existing content streams
+# (e.g. Type 3 fonts with nested scaling), making text render huge and overlapping.
+args=(--skip-text --output-type pdf -l "$LANGS")
 case "${PAPIRO_OCR_ROTATE:-true}" in
   0|false|FALSE|no|NO|off|OFF) ;;
   *) args+=(--rotate-pages) ;;
