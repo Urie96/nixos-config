@@ -20,6 +20,7 @@
       tmux
       basePkgs
       catppuccin
+      font
     ];
 
   };
