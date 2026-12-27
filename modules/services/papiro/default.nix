@@ -17,6 +17,9 @@
 
       stateDir = "/var/lib/papiro";
 
+      # 自定义 AI system prompt：要求尽量打上人员标签（杨锐、杨竹韵、胡悦）。
+      systemPrompt = ./system-prompt.md;
+
       # 前端 dist 由 nix 包安装到 share/papiro/web，nginx 直接作为静态文件提供；
       # Rust 二进制只处理 API、MCP、OAuth 和公开分享链接。
       webRoot = "${nur.papiro}/share/papiro/web";
@@ -125,7 +128,7 @@
           ocrmypdfRapidocr
         ];
         text = ''
-          exec ${pkgs.bash}/bin/bash ${./papiro/ocr-ocrmypdf.sh} "$@"
+          exec ${pkgs.bash}/bin/bash ${./ocr-ocrmypdf.sh} "$@"
         '';
       };
     in
@@ -195,7 +198,9 @@
       sops.templates."papiro.env" = {
         content = ''
           PAPIRO_ADMIN_USER=urie
-          PAPIRO_ADMIN_PASSWORD=${config.sops.placeholder."vars/per-machine/home-server/papiro/admin-password"}
+          PAPIRO_ADMIN_PASSWORD=${
+            config.sops.placeholder."vars/per-machine/home-server/papiro/admin-password"
+          }
           PAPIRO_LLM_API_KEY=${config.sops.placeholder."vars/shared/deepseek-api-key/key"}
         '';
         # 轮换 admin 密码 / DeepSeek key 后重启服务，让 EnvironmentFile 重新读取。
@@ -234,6 +239,7 @@
           PAPIRO_LLM_BASE_URL = "https://api.deepseek.com";
           PAPIRO_LLM_MODEL = "deepseek-flash";
           PAPIRO_LLM_AUTO = "true";
+          PAPIRO_LLM_SYSTEM_PROMPT_FILE = "${systemPrompt}";
           PAPIRO_PUBLIC_URL = publicUrl;
           PAPIRO_OIDC_ISSUER = config.my.authelia.url;
           PAPIRO_OIDC_CLIENT_ID = "papiro";
