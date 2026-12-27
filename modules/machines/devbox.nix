@@ -50,7 +50,7 @@
             pull-deploy
             # 记忆服务（hindsight-api + postgres 里的 pgvector 库，见
             # modules/services/hindsight.nix）：只监听 127.0.0.1:8888。
-            hindsight
+            # hindsight
             pots-work
           ])
           ++ [
@@ -234,7 +234,9 @@
                   serviceConfig = {
                     Type = "oneshot";
                     RemainAfterExit = true;
-                    ExecStart = "${pkgs.procps}/bin/sysctl -p ${config.environment.etc."sysctl.d/99-inotify.conf".source}";
+                    ExecStart = "${pkgs.procps}/bin/sysctl -p ${
+                      config.environment.etc."sysctl.d/99-inotify.conf".source
+                    }";
                   };
                 };
 

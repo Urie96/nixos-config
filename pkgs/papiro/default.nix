@@ -25,8 +25,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "Urie96";
     repo = "papiro";
-    rev = "92e07015aba14f146907da47abc7c51f8d550882";
-    hash = "sha256-qz1gJfcZHfj67SQXVYmmqiJf5UqmGP0AD3CLjtYUthE=";
+    rev = "5753da8604873b6e70077c6f9cf5a741c6871c21";
+    hash = "sha256-2m0l6sW5yIs7Xe+yxsL0SGhvVbny/lq48f5p1EwHVXY=";
   };
 
   npmDeps = fetchNpmDeps {

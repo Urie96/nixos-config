@@ -35,7 +35,7 @@
       # pairdrop
       monitoring
       immich
-      paperless
+      # paperless
       papiro
       jellyfin-server
       love-yue
