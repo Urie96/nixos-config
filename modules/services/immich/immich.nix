@@ -5,13 +5,15 @@
       # immich 的系统配置基线：`GET /api/system-config` 的原始输出（也可以在
       # Administration -> Settings 里导出），整份放在 immich-config.json。
       #
-      # 为什么必须整份：immich 的 buildConfig（server/src/utils/config.ts）在设置了
-      # IMMICH_CONFIG_FILE 之后**完全不读数据库**，只做「文件 + 默认值」合并 ——
-      # 文件里少一个键，那个键就回落默认值。半份配置 = 静默重置其余所有系统设置。
-      # 代价是网页里的 Administration -> Settings 会变成只读，或完全由这个文件决定。
+      # v4 起 buildConfig（server/src/utils/config.ts）改成按叶子字段分层合并：
+      # 环境变量 > 配置文件 > 数据库 > 默认值。配置文件里**只覆盖显式写出的键**，
+      # 没写的键会回落数据库里的旧值（数据库也没有才回落默认值）。
+      # 下面设置了 ignoreDBConfig = true，不再读数据库，恢复成「文件 + 默认值」且
+      # 网页里的 Administration -> Settings 全部只读的旧行为。
       #
-      # 升级 immich 后新增了配置项：在新版本里重新导出一份、覆盖这个文件即可
-      # （导出里没有的键在新版本里会回落到默认值，所以别只截改动部分）。
+      # 升级 immich 后新增了配置项：在新版本里重新导出一份、覆盖这个文件即可。
+      # ignoreDBConfig 下导出里没有的键会回落默认值；整份放这里能把所有设置显式
+      # 固定下来，不受未来默认值变化影响。
       exported = builtins.fromJSON (builtins.readFile ./immich-config.json);
     in
     {
@@ -79,6 +81,11 @@
       services.immich = {
         enable = true;
         host = "0.0.0.0";
+        # 保持配置文件是唯一来源，不读数据库里的 system-config（v4 默认会把
+        # 文件里没写的键回落到数据库旧值，旧设置可能悄悄复活）。
+        # nixpkgs 的 patch 会让日志多打几行 Unknown configuration environment
+        # variable: IMMICH_CONFIG_IGNORE_DB，无害。
+        ignoreDBConfig = true;
         machine-learning.environment.HF_ENDPOINT = "https://hf-mirror.com";
 
         # 导出的基线 + OAuth 覆盖。
