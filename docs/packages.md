@@ -31,7 +31,7 @@ nix build .#foo
 - `nix-update-args`：内容原样追加给 `nix-update`，例如 `--version=branch`；
 - `update.py`：自定义流程，提供 `def main()`；配套的 `srcs.json` 用来存版本号（PR 标题要用）。
 
-跨平台的包要写清楚平台，否则 CI 会在别的架构上试图构建它：
+跨平台的包仍要写清楚平台（决定 `packages.<system>` 在哪些系统出现、updater 在哪个系统更新它）：
 
 ```nix
 meta.platforms = lib.platforms.darwin;   # 或 platforms = [ "aarch64-darwin" ]
@@ -77,10 +77,11 @@ system」（`--all-systems` 时才会去更新别的架构的包）。
 ```bash
 nix build .#foo                                    # 单包
 nix eval .#packages.x86_64-linux --apply builtins.attrNames   # 名字对不对
-nix eval .#checks.x86_64-linux --apply builtins.attrNames     # 是否进了 CI 的构建清单
+nix eval .#checks.x86_64-linux --apply builtins.attrNames     # 机器 toplevel 的构建清单
 nix flake check --no-build --all-systems           # 只求值，不构建
 ```
 
-`modules/packages.nix` 把每个可构建的包也放进 `checks.<system>`，所以 `nix flake check`（以及 nixbot）
-会构建它们；`home-assistant` 例外（nixpkgs 自己的包，只 re-export 给 `services/home-assistant.nix` 做
-override）。
+`checks.<system>` **不再**按包铺开：只有 `modules/checks.nix` 里显式列出的机器 toplevel
+（以及 `modules/wrappers/neovim/checks.nix` 里的两个 wrapper check）。包本身只要被某台机器用到，
+就会作为机器闭包的一部分被 nixbot 构建；没被任何机器用到的包（以及某个包在没部署它的系统上）
+不会被构建。所以新增/更新一个包时，`nix build .#foo` 的本地验证比等 CI 更重要。
