@@ -118,6 +118,7 @@
         runtimeInputs = [
           pkgs.bash
           pkgs.coreutils
+          pkgs.gnugrep
           pkgs.poppler-utils
           pkgs.imagemagick
           pkgs.exiftool
