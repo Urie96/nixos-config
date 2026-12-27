@@ -111,6 +111,13 @@
       };
 
       systemd.services.gitea = {
+        # preStart 要访问 auth.lubui.com 的 OIDC discovery，等本机 nginx /
+        # authelia 起来再启动，避免开机或 switch 时撞上连接失败。
+        after = [
+          "nginx.service"
+          "authelia-main.service"
+        ];
+
         # 明文 secret 不能进 nix store（会写进 app.ini 之外的数据库），
         # 所以走 systemd credentials：root 读 clan var，再拷给 gitea 用户读。
         serviceConfig.LoadCredential = [

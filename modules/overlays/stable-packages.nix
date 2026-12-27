@@ -30,7 +30,10 @@ let
     "rea"
     # llama.cpp 1.2.0 的 Vulkan 构建会通过 FetchContent 联网下载 shaderc 源码，
     # 沙箱内无法构建；stable 的 1.0.0 仍用 nixpkgs 提供的 shaderc。
-    "llama-cpp"
+    # 只钉 llama-cpp-vulkan（它内部自带 stable 的 llama-cpp），不要钉顶层的
+    # `llama-cpp`：whisper-cpp（被 ffmpeg-full 依赖，stash.service 的 PATH 用）
+    # 会跟着改用它构建，输出 hash 与 Hydra 缓存不一致，导致 whisper-cpp 和
+    # ffmpeg-full 都要本地重编。
     "llama-cpp-vulkan"
   ];
 
