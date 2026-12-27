@@ -44,6 +44,8 @@ let
     OPENLIST_TOKEN = "openlist-token";
     OPENROUTER_API_KEY = "openrouter-api-key";
     PAPERLESS_TOKEN = "paperless-token";
+    # Papiro 的 API token（网页 Settings → Tokens & MCP 生成，ppr_ 开头）。
+    PAPIRO_TOKEN = "papiro-token";
     # pi 的 web_search 打自建 SearXNG，token 由 nginx 校验（见
     # modules/services/searx.nix），值是我们自己随机生成的，不来自外部申请。
     SEARXNG_API_KEY = "searxng-api-key";

@@ -13,6 +13,11 @@
       sendToPaperless = pkgs.writeShellScript "send-to-paperless" (
         builtins.readFile ./scripts/send-to-paperless
       );
+
+      # papiro opener 的脚本。
+      sendToPapiro = pkgs.writeShellScript "send-to-papiro" (
+        builtins.readFile ./scripts/send-to-papiro
+      );
     in
     {
       imports = [
@@ -90,6 +95,7 @@
                 "pdf_to_png"
                 "reveal"
                 "paperless"
+                "papiro"
               ];
             }
             # 默认的 image/* 规则（open + reveal）加上 paperless，
@@ -100,6 +106,7 @@
                 "open"
                 "reveal"
                 "paperless"
+                "papiro"
               ];
             }
             {
@@ -166,6 +173,17 @@
             {
               run = "${sendToPaperless} %s";
               desc = "Send to Paperless";
+              # 一次调用拿到全部选中项，脚本里逐个上传，输出不会交错。
+              spread = true;
+              block = true;
+            }
+          ];
+          # 发送到 papiro。token 用环境变量 PAPIRO_TOKEN（API token，在
+          # Papiro 网页 Settings → Tokens & MCP 里创建）。
+          papiro = [
+            {
+              run = "${sendToPapiro} %s";
+              desc = "Send to Papiro";
               # 一次调用拿到全部选中项，脚本里逐个上传，输出不会交错。
               spread = true;
               block = true;
