@@ -64,6 +64,21 @@
         access_log /var/log/nginx/suspect.log timing if=$log_timing_suspect;
       '';
 
+      # 升级 flake inputs 后 nixpkgs 的 gixy 从 yandex/gixy 0.1.21 换成了
+      # Gixy-Next 0.13.1，同时 nginx 模块改为显式传 --skips 给 gixy。新的
+      # 检查会对 webdav 的 if 块和 authelia 子请求里刻意重写的
+      # proxy_set_header 报 Medium 并让 nginx.conf 构建失败；之前旧 gixy
+      # 不带这些检查，所以升级前不需要 skip。这两类都是有意为之。
+      # 这是完整列表（定义 skips 会覆盖 nixpkgs 的 default，所以把默认四项也带上）。
+      checkConfig.skips = [
+        "default_server_flag"
+        "try_files_is_evil_too"
+        "proxy_buffering_off"
+        "ssl_ecdh_curve"
+        "if_is_evil"
+        "proxy_set_header_redefinition"
+      ];
+
       defaultSSLListenPort = 8443;
       virtualHosts = {
         # telegraf 的 nginx 输入（modules/services/monitoring/telegraf.nix）靠

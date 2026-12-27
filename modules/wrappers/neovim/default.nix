@@ -31,11 +31,14 @@
               inherit (old.src) rev hash;
             };
           });
+          # nixpkgs 这次从 Codeberg 取的 rev f6809e3 还没同步到 GitHub 镜像，
+          # fetchFromGitHub 会 404；改用 GitHub 上同一批次的 2026-12-13 提交。
           nvim-lint = super.nvim-lint.overrideAttrs (old: {
             src = pkgs.fetchFromGitHub {
               owner = "mfussenegger";
               repo = "nvim-lint";
-              inherit (old.src) rev hash;
+              rev = "232133d6aac0863e839abd81260c37da4c03f051";
+              hash = "sha256-wDdDK+a8Rw1MhWL066jmnuDvHoUXGtdSq61ngpZ4soU=";
             };
           });
         }

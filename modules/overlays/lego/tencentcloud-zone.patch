@@ -1,18 +1,3 @@
-diff --git a/providers/dns/tencentcloud/tencentcloud.go b/providers/dns/tencentcloud/tencentcloud.go
-index 339cf21..e1c33b9 100644
---- a/providers/dns/tencentcloud/tencentcloud.go
-+++ b/providers/dns/tencentcloud/tencentcloud.go
-@@ -160,6 +160,10 @@ func (d *DNSProvider) CleanUp(ctx context.Context, domain, token, keyAuth string
- 	}
- 
- 	for _, record := range records {
-+		if record.Value == nil || *record.Value != info.Value {
-+			continue
-+		}
-+
- 		request := dnspod.NewDeleteRecordRequest()
- 		request.Domain = zone.Name
- 		request.DomainId = zone.DomainId
 diff --git a/providers/dns/tencentcloud/wrapper.go b/providers/dns/tencentcloud/wrapper.go
 index 76fc3fe..63c6171 100644
 --- a/providers/dns/tencentcloud/wrapper.go

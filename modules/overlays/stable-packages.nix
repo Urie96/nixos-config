@@ -23,6 +23,15 @@ let
     # 连带 sqlfluff 无法构建，导致 system-path 构建失败。等上游修好再放出来。
     "sqlfluff"
     "yabai" # 每次升级签名都要变，避免每次升级都重新授权
+    # mcp-nixos 在 unstable 依赖的 fastmcp 3.4.7 测试失败（test_oauth_proxy_storage）。
+    "mcp-nixos"
+    # rea 7.2.0 的构建脚本需要 Node <26 的 stripTypeScriptTypes transform 模式，
+    # 而 unstable 默认 nodejs 已经升到 26；stable 的 rea 6.9.0 没有这个问题。
+    "rea"
+    # llama.cpp 1.2.0 的 Vulkan 构建会通过 FetchContent 联网下载 shaderc 源码，
+    # 沙箱内无法构建；stable 的 1.0.0 仍用 nixpkgs 提供的 shaderc。
+    "llama-cpp"
+    "llama-cpp-vulkan"
   ];
 
   # 只替换这几个属性，pre/post 都取当前 nixpkgs 的对应包，

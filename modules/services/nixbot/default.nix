@@ -85,6 +85,13 @@
 
       services.nixbot = {
         enable = true;
+
+        # nixbot 的 nix-eval-jobs 包装默认把 nixpkgs 的 nix-eval-jobs 2.36.0
+        # 与它钉死的 nixComponents 2.35 拼在一起，而 2.36.0 源码需要 2.36 的
+        # 头文件（nix/store/derivation/full-inputs.hh）。直接用 nixpkgs 里
+        # 配对好的版本。
+        packages.nix-eval-jobs = pkgs.nix-eval-jobs;
+
         # domain 在这个模块里被当成「对外 base URL」用（OAuth 的 redirect_uri、
         # webhook URL、same_origin 校验都取它），而本机 nginx 的 SSL 监听是
         # 8443，所以对外 URL 必须带端口。
