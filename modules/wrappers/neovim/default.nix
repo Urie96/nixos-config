@@ -1,4 +1,4 @@
-{ inputs, self, ... }:
+{ self, ... }:
 {
   flake.wrappers.neovim =
     {
@@ -46,7 +46,8 @@
 
       imports = [ wlib.wrapperModules.neovim ];
 
-      package = inputs.neovim-nightly-overlay.packages.${pkgs.stdenv.hostPlatform.system}.neovim;
+      # 用 nixpkgs（nixos-unstable）的 neovim，不再跟 nightly overlay。
+      package = pkgs.neovim-unwrapped;
 
       # 关掉 ruby provider host（默认是开着的）。原因不是「不需要 ruby」这么简单：
       # 上游 nvim 模块里 `hosts.ruby` 的默认值
