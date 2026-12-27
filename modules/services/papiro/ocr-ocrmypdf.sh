@@ -40,7 +40,13 @@ if [[ $magic == '%PDF-' ]]; then is_pdf=true; fi
 # OCRmyPDF 即使带 --skip-text 也会在开始前拒绝带数字签名的 PDF
 # （DigitalSignatureError），而这里直接复制既保留签名又省一次重写。
 if [[ $is_pdf == true ]]; then
-  pages="$(pdfinfo "$src" 2>/dev/null | awk '/^Pages:/ {print $2; exit}')"
+  # 用纯 bash 解析 Pages，不依赖 awk（papiro-ocr wrapper 的 PATH 里没有 awk）。
+  pages=""
+  while IFS= read -r line; do
+    case $line in
+      Pages:*) pages=${line#Pages:}; pages=${pages//[[:space:]]/}; break ;;
+    esac
+  done < <(pdfinfo "$src" 2>/dev/null)
   if [[ $pages =~ ^[0-9]+$ ]] && (( pages > 0 )) &&
      pdftotext -layout -enc UTF-8 "$src" "$out_txt" 2>/dev/null; then
     # 一次提取全部页文本（比逐页起 pdftotext 快得多），按 pdftotext 的换页符 \f 切分。
