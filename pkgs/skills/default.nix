@@ -8,6 +8,8 @@
   ffmpeg-skill-src,
   # pkgs/diagram-design 那个 pin（同样带 -src 避免和 skills.diagram-design 撞名）。
   diagram-design-src,
+  # pkgs/capdrop（relay 包，源码里带 skills/secret-input）。
+  capdrop,
 }:
 let
 
@@ -90,6 +92,8 @@ let
     # diagram-design：pin 里已经是「SKILL.md + references/ + scripts/ +
     # assets/」的完整 skill 目录，整份交给 mkSkill，不做改写。
     diagram-design = callPackage ./diagram-design { inherit diagram-design-src; };
+    # secret-input：通过浏览器表单把凭据送进本地 CLI（capdrop 项目自带 skill）。
+    secret-input = callPackage ./secret-input { inherit capdrop; };
     # image-gen：本仓库自己维护的通用生图 skill（Seedream / MiniMax，
     # SKILL.md + 一个 python CLI），不 pin 上游，见 pkgs/skills/image-gen/default.nix。
     image-gen = callPackage ./image-gen { };

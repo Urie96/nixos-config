@@ -19,17 +19,17 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "ffmpeg-skill";
-  version = "5.5.1";
+  version = "5.5.2";
 
   src = fetchFromGitHub {
     owner = "kajisho5";
     repo = "ffmpeg-skill";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-4nFMnK4GAuIP3gWOTESBw06oD3xkBPATuGOy6lk8PRg=";
+    hash = "sha256-Jr9ZyYLlGi4XV2mSuDl24zxw9FX+bcHXVkcOYJXM594=";
   };
 
   # Cargo.lock 在仓库根；cargoHash 由 nix 在首次构建时从 lock 算出来
-  cargoHash = "sha256-bZEHpFYmMtJgEw9m+ahe4YPXg1VPaxAqpVs+ZC+UzYg=";
+  cargoHash = "sha256-mDVxwgppkQOU5m4Tcvhebxd2kPKnodLoanLRdi+PaE4=";
 
   # 上游的测试要真的 ffmpeg 与样例素材，CI 里不跑（nixpkgs 也没这个包）
   doCheck = false;

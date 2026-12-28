@@ -75,13 +75,35 @@ function M.get_visual()
   }
 end
 
+local function wrap_line(line, width)
+  if line == '' then return { '' } end
+  local out = {}
+  local cur = {}
+  local cur_width = 0
+  for _, ch in ipairs(vim.fn.split(line, '\\zs')) do
+    local ch_width = vim.fn.strdisplaywidth(ch)
+    if cur_width + ch_width > width and #cur > 0 then
+      out[#out + 1] = table.concat(cur)
+      cur = {}
+      cur_width = 0
+    end
+    cur[#cur + 1] = ch
+    cur_width = cur_width + ch_width
+  end
+  if #cur > 0 then out[#out + 1] = table.concat(cur) end
+  return out
+end
+
 function M.show_tip(text)
   vim.schedule(function()
-    local lines = vim.split(vim.trim(text), '\n')
-    local max_width = 0
-    for _, v in ipairs(lines) do
-      local w = vim.api.nvim_strwidth(v)
-      if w > max_width then max_width = w end
+    local max_width = math.min(80, math.max(20, vim.o.columns - 6))
+    local lines = {}
+    local content_width = 0
+    for _, line in ipairs(vim.split(vim.trim(text), '\n')) do
+      for _, wrapped in ipairs(wrap_line(line, max_width)) do
+        lines[#lines + 1] = wrapped
+        content_width = math.max(content_width, vim.fn.strdisplaywidth(wrapped))
+      end
     end
 
     local w = Snacks.win {
@@ -89,13 +111,13 @@ function M.show_tip(text)
       backdrop = false,
       row = 1,
       col = 0,
-      width = max_width + 2,
+      width = content_width + 2,
       height = #lines,
       border = 'rounded',
       text = lines,
       focusable = false, -- 不可交互，点击自动关闭
       wo = {
-        wrap = true,
+        wrap = false,
         linebreak = true,
       },
     }

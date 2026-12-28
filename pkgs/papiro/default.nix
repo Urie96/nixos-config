@@ -20,13 +20,13 @@
 */
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "papiro";
-  version = "0-unstable-2026-12-27";
+  version = "0-unstable-2026-12-28";
 
   src = fetchFromGitHub {
     owner = "Urie96";
     repo = "papiro";
-    rev = "5753da8604873b6e70077c6f9cf5a741c6871c21";
-    hash = "sha256-2m0l6sW5yIs7Xe+yxsL0SGhvVbny/lq48f5p1EwHVXY=";
+    rev = "16ba9cf5da62a04c6a4f26c643e0aa1110ccd364";
+    hash = "sha256-3S6/Y96jV5XAOmdd/pIX7CHHTgdscfKm54lNzFwGVw4=";
   };
 
   npmDeps = fetchNpmDeps {

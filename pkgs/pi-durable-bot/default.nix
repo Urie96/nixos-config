@@ -7,13 +7,13 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "pi-durable-bot";
-  version = "0.9.13-unstable-2026-12-27";
+  version = "0.9.13-unstable-2026-12-28";
 
   src = fetchFromGitHub {
     owner = "Crokily";
     repo = "pi-durable-bot";
-    rev = "08513a622716cdbebadb2c1a598c385bc798fb44";
-    hash = "sha256-bYSRXxs7TWKcbCX5feu7WQgg2fI2XPaLHmdFW8oumvU=";
+    rev = "bf08531ecd72bd05f90d7051d402906f0058979c";
+    hash = "sha256-rIhe11/aajryiynu1OqIQnVs6sLQ3oiOTwaib1/Ptzc=";
   };
 
   npmDepsHash = "sha256-x1gP1NUgRAtJ+O8rAeCCE9sM0qO2aJNuY43cD2jowUU=";

@@ -8,9 +8,6 @@
       pkgs,
       ...
     }:
-    let
-      sendToPapiro = pkgs.writeShellScript "send-to-papiro" (builtins.readFile ./scripts/send-to-papiro);
-    in
     {
       imports = [
         wlib.wrapperModules.yazi
@@ -155,17 +152,6 @@
                 apksigner verify --verbose --print-certs "$OUTPUT"
               ''} %s1";
               desc = "Sign .apk";
-              block = true;
-            }
-          ];
-          # 发送到 papiro。token 用环境变量 PAPIRO_TOKEN（API token，在
-          # Papiro 网页 Settings → Tokens & MCP 里创建）。
-          papiro = [
-            {
-              run = "${sendToPapiro} %s";
-              desc = "Send to Papiro";
-              # 一次调用拿到全部选中项，脚本里逐个上传，输出不会交错。
-              spread = true;
               block = true;
             }
           ];
