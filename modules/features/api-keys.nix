@@ -30,27 +30,19 @@ let
   # env 名 → generator。generator 就是 vars 目录名
   # （vars/shared/<generator>/key/），凭据一律放在名为 `key` 的文件里。
   keys = {
-    ARK_API_KEY = "ark-api-key";
     CONTEXT7_API_KEY = "context7-api-key";
     DEEPSEEK_API_KEY = "deepseek-api-key";
     GITHUB_TOKEN = "github-token";
     GLM_API_KEY = "glm-api-key";
-    MEMOS_TOKEN = "memos-token";
     MINIMAX_CN_API_KEY = "minimax-cn-api-key";
     MOONSHOT_API_KEY = "moonshot-api-key";
     OLLAMA_API_KEY = "ollama-api-key";
     OPENCODE_API_KEY = "opencode-api-key";
-    # OpenList 的 API token（网页「设置 → 其他 → 令牌」生成），pots 通过它读网盘。
-    OPENLIST_TOKEN = "openlist-token";
     OPENROUTER_API_KEY = "openrouter-api-key";
-    PAPERLESS_TOKEN = "paperless-token";
-    # Papiro 的 API token（网页 Settings → Tokens & MCP 生成，ppr_ 开头）。
-    PAPIRO_TOKEN = "papiro-token";
     # pi 的 web_search 打自建 SearXNG，token 由 nginx 校验（见
     # modules/services/searx.nix），值是我们自己随机生成的，不来自外部申请。
     SEARXNG_API_KEY = "searxng-api-key";
     XIAOMI_API_KEY = "xiaomi-api-key";
-    YYBBCODE_API_KEY = "yybbcode-api-key";
   };
 
   # 每个 generator 只有一个文件，名字统一是 `key`。
