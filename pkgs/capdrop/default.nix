@@ -10,8 +10,8 @@ buildGoModule rec {
   src = fetchFromGitHub {
     owner = "Urie96";
     repo = "capdrop";
-    rev = "c29d194674bfc3a95027b71b446b549d0bb1a1ef";
-    hash = "sha256-ercceCLEAtzXhIj9ukHizdwi4iANjryRDxf5ZczKXAE=";
+    rev = "ba44aac6647cab1c7a7b6efe9ea5d8bd9b059a55";
+    hash = "sha256-9n0YTUUmjo/D8tSXdv+iTGvn9UtvxrBVZDlfp/MPMAI=";
   };
 
   # Go 标准库实现，无第三方依赖，不需要 go.sum / vendor。

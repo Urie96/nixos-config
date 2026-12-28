@@ -6,7 +6,7 @@
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "skhd-zig";
-  version = "0.2.0";
+  version = "0.2.4";
 
   # 直接用上游 GitHub Release 里签好名的 skhd.app（arm64 tarball），不再从源码
   # 用 zig_0_16 编译：nixpkgs unstable 在 aarch64-darwin 上默认用 Clang 23，
@@ -15,7 +15,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # 的 tarball，需要时按 hostPlatform 换成 skhd-x86_64-macos.tar.gz 即可）。
   src = fetchurl {
     url = "https://github.com/jackielii/skhd.zig/releases/download/v${finalAttrs.version}/skhd-arm64-macos.tar.gz";
-    hash = "sha256-C0jY80n2tzhJ4zj+jfpdwUB39Yuu6Y4B4qp4TWchs0A=";
+    hash = "sha256-lL9zNnfSlp0+7c9BYSyhhWgGDj+ToB9T5GoHmja86/0=";
   };
 
   # tarball 顶层只有一个 skhd.app/，不设 "." 的话 unpackPhase 会自动 cd 进去。
