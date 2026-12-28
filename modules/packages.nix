@@ -26,16 +26,15 @@
       all = import ../pkgs { pkgs = pkgsStable; };
 
       # `meta.availableOn` 过滤让 `packages.<system>` 只含本 system 能构建的东西：
-      # updater 靠「包名是否在这个集合里」判断它在哪个 system 发布，
-      # `nix flake check` 也只求值/构建这里面的 derivation。
+      # updater 靠「包名是否在这个集合里」判断它在哪个 system 发布。
+      #
+      # 这些包**不**导出成 `checks.<system>`：CI（nixbot）只构建
+      # `modules/checks.nix` 里显式列出的机器 toplevel。部署会用到的包自然在
+      # 机器闭包里被构建；再按包 × 所有系统铺一份 check 只会把没部署到该系统的
+      # 包（例如 darwin 上的 apple-music-api）也拉去远程构建。
       buildable = lib.filterAttrs (
         _: v: lib.isDerivation v && lib.meta.availableOn pkgsStable.stdenv.hostPlatform v
       ) all;
-
-      # 不放进 CI 的包。home-assistant 是 nixpkgs 自己的包，这里只是 re-export 给
-      # modules/services/home-assistant.nix 做 override（同源 python 包才认
-      # hass-sonoff-lan / hass-volc-tts），单独构建它没有意义。
-      notBuiltByCi = [ "home-assistant" ];
     in
     {
       packages = buildable;
@@ -44,10 +43,6 @@
       # 别的平台的包也在这里。与旧 flake 的 `legacyPackages` 一一对应，所以迁移
       # 引用时是纯替换（`inputs.nur-packages.legacyPackages` → `self.legacyPackages`）。
       legacyPackages = all;
-
-      # 每个包一个 check：nixbot 构建 `checks.<system>`，构建产物进 harmonia。
-      # 机器目标的 check 在 modules/checks.nix，flake-parts 会合并这两个 attrset。
-      checks = builtins.removeAttrs buildable notBuiltByCi;
 
       # 名字和 wrapper 撞车：nix-wrapper-modules 默认把每个 wrapper 也导出成
       # `packages.<system>.<name>`，而 hacbrewpacklz 两边都有（wrapper 包住的就是

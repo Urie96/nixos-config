@@ -50,7 +50,7 @@
             pull-deploy
             # 记忆服务（hindsight-api + postgres 里的 pgvector 库，见
             # modules/services/hindsight.nix）：只监听 127.0.0.1:8888。
-            hindsight
+            # hindsight
             pots-work
           ])
           ++ [
@@ -216,6 +216,30 @@
                 # sockets.target.wants/ 之类的依赖目录是例外，会被自动接管。
                 systemd.packages = [ config.nix.package ];
                 systemd.sockets.nix-daemon.wantedBy = [ "sockets.target" ];
+                # inotify 上限：内核默认 fs.inotify.max_user_watches = 8192 太小，
+                # rust-analyzer 单个进程就能占 6000+，于是 vite 启动时连
+                # vite.config.ts 都 watch 不上，报 ENOSPC。system-manager 没有
+                # boot.kernel.sysctl，所以写 /etc/sysctl.d（开机由 systemd-sysctl
+                # 应用）+ 一个 oneshot 服务在激活时立即应用。
+                environment.etc."sysctl.d/99-inotify.conf".text = ''
+                  fs.inotify.max_user_watches = 524288
+                  fs.inotify.max_user_instances = 1024
+                '';
+                systemd.services.sysctl-inotify = {
+                  description = "Apply inotify sysctl limits";
+                  wantedBy = [ "multi-user.target" ];
+                  restartTriggers = [
+                    config.environment.etc."sysctl.d/99-inotify.conf".source
+                  ];
+                  serviceConfig = {
+                    Type = "oneshot";
+                    RemainAfterExit = true;
+                    ExecStart = "${pkgs.procps}/bin/sysctl -p ${
+                      config.environment.etc."sysctl.d/99-inotify.conf".source
+                    }";
+                  };
+                };
+
                 systemd.services.nix-daemon = {
                   # 进 services.json 的只有我们这份 overrides.conf，而它带 X-Restart-Triggers
                   # → nix 版本或 nix.conf 变化时 system-manager 才会 reload-or-restart。

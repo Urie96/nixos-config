@@ -21,8 +21,17 @@
       networking = {
         nameservers = [ "223.5.5.5" ];
         defaultGateway.address = "192.168.1.1";
+        # 服务器自己访问自己的域名（gitea 拉 authelia OIDC discovery、nix 用
+        # cache.lubui.com 等）必须走本机，不能靠 dae 的 DNS 拦截：每次 switch
+        # 停 dae 的窗口里 systemd-resolved 会直接问到上游并缓存成公网 IP，
+        # dae 起来后缓存未过期前就变成 hairpin NAT 超时（见 gitea preStart）。
         hosts = {
-          "192.168.1.7" = [ "home.lubui.com" ];
+          "192.168.1.7" = [
+            "home.lubui.com"
+            "auth.lubui.com"
+            "git.lubui.com"
+            "cache.lubui.com"
+          ];
         };
         defaultGateway.interface = wan.interface;
         hostName = "home-server";

@@ -9,10 +9,7 @@
       ...
     }:
     let
-      # paperless opener 的脚本。
-      sendToPaperless = pkgs.writeShellScript "send-to-paperless" (
-        builtins.readFile ./scripts/send-to-paperless
-      );
+      sendToPapiro = pkgs.writeShellScript "send-to-papiro" (builtins.readFile ./scripts/send-to-papiro);
     in
     {
       imports = [
@@ -90,6 +87,7 @@
                 "pdf_to_png"
                 "reveal"
                 "paperless"
+                "papiro"
               ];
             }
             # 默认的 image/* 规则（open + reveal）加上 paperless，
@@ -100,6 +98,7 @@
                 "open"
                 "reveal"
                 "paperless"
+                "papiro"
               ];
             }
             {
@@ -159,13 +158,12 @@
               block = true;
             }
           ];
-          # 发送到 paperless-ngx。token 直接用环境变量 PAPERLESS_TOKEN，
-          # 该变量由 fish wrapper 的 load-secrets.fish 导出，yazi 从 fish 启动即继承。
-          # 要让它对其它类型也在 `r` 里可见，把 "paperless" 加进对应规则的 `use`。
-          paperless = [
+          # 发送到 papiro。token 用环境变量 PAPIRO_TOKEN（API token，在
+          # Papiro 网页 Settings → Tokens & MCP 里创建）。
+          papiro = [
             {
-              run = "${sendToPaperless} %s";
-              desc = "Send to Paperless";
+              run = "${sendToPapiro} %s";
+              desc = "Send to Papiro";
               # 一次调用拿到全部选中项，脚本里逐个上传，输出不会交错。
               spread = true;
               block = true;

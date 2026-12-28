@@ -23,6 +23,27 @@ let
     # 连带 sqlfluff 无法构建，导致 system-path 构建失败。等上游修好再放出来。
     "sqlfluff"
     "yabai" # 每次升级签名都要变，避免每次升级都重新授权
+    # mcp-nixos 在 unstable 依赖的 fastmcp 3.4.7 测试失败（test_oauth_proxy_storage）。
+    "mcp-nixos"
+    # rea 7.2.0 的构建脚本需要 Node <26 的 stripTypeScriptTypes transform 模式，
+    # 而 unstable 默认 nodejs 已经升到 26；stable 的 rea 6.9.0 没有这个问题。
+    "rea"
+    # llama.cpp 1.2.0 的 Vulkan 构建会通过 FetchContent 联网下载 shaderc 源码，
+    # 沙箱内无法构建；stable 的 1.0.0 仍用 nixpkgs 提供的 shaderc。
+    # 只钉 llama-cpp-vulkan（它内部自带 stable 的 llama-cpp），不要钉顶层的
+    # `llama-cpp`：whisper-cpp（被 ffmpeg-full 依赖，stash.service 的 PATH 用）
+    # 会跟着改用它构建，输出 hash 与 Hydra 缓存不一致，导致 whisper-cpp 和
+    # ffmpeg-full 都要本地重编。
+    "llama-cpp-vulkan"
+    # interactive-html-bom 2.13.0 的 pyproject 元数据名是 InteractiveHtmlBom，
+    # 与 derivation 的 pname interactive-html-bom 对不上，pythonMetadataCheckPhase
+    # 在 Python 3.14 下会失败；stable 的 2.12.0 已缓存可直接用。
+    "interactive-html-bom"
+    # unstable 的 herdr 0.9.5 在 aarch64-darwin 上没有二进制缓存（它依赖的
+    # unstable zig_0_16 在 darwin 上因为 Clang 23 编译失败，Hydra 也就没有
+    # herdr 产物），会拉去本地从头编。stable 里是同一个 0.9.5，但用 Clang 21
+    # 编的 zig_0_16、产物在 cache.nixos.org 上有，直接钉 stable 即可命中缓存。
+    "herdr"
   ];
 
   # 只替换这几个属性，pre/post 都取当前 nixpkgs 的对应包，

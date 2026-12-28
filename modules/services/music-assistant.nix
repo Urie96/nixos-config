@@ -12,7 +12,7 @@
           "sendspin"
           "audiobookshelf"
           "neteasecloudmusic"
-          "fastmcp_server"
+          "mcp_server"
         ];
       };
 

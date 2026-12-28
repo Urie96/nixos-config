@@ -1,47 +1,52 @@
 {
   lib,
-  stdenv,
-  fetchFromGitHub,
-  # 固定到 zig 0.16:nixpkgs 默认 zig 已升到 0.17,而 0.17 删除了
-  # std.Build.getInstallPath,上游 build.zig 还在用(build.zig.zon 里
-  # minimum_zig_version = "0.16.0"),不固定会直接编译失败。
-  zig_0_16,
-  versionCheckHook,
+  stdenvNoCC,
+  fetchurl,
+  makeWrapper,
 }:
-stdenv.mkDerivation (finalAttrs: {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "skhd-zig";
   version = "0.2.0";
 
-  src = fetchFromGitHub {
-    owner = "jackielii";
-    repo = "skhd.zig";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-Qi5srrpdhf3VcXaqZbijJD23Um0G7WgRzK0hR+mb7nU=";
+  # 直接用上游 GitHub Release 里签好名的 skhd.app（arm64 tarball），不再从源码
+  # 用 zig_0_16 编译：nixpkgs unstable 在 aarch64-darwin 上默认用 Clang 23，
+  # 编 zig 0.16 stage1 生成的 C 代码时会因 uintptr_t* / uint64_t* 指针类型
+  # 不兼容直接失败；且本仓库只有 aarch64-darwin 机器（上游也发布了 x86_64
+  # 的 tarball，需要时按 hostPlatform 换成 skhd-x86_64-macos.tar.gz 即可）。
+  src = fetchurl {
+    url = "https://github.com/jackielii/skhd.zig/releases/download/v${finalAttrs.version}/skhd-arm64-macos.tar.gz";
+    hash = "sha256-C0jY80n2tzhJ4zj+jfpdwUB39Yuu6Y4B4qp4TWchs0A=";
   };
 
-  nativeBuildInputs = [ zig_0_16 ];
+  # tarball 顶层只有一个 skhd.app/，不设 "." 的话 unpackPhase 会自动 cd 进去。
+  sourceRoot = ".";
 
-  # zig 0.16 自带 setup hook(zigConfigurePhase / zigBuildPhase / zigInstallPhase):
-  #   - configure 阶段自动设置 ZIG_GLOBAL_CACHE_DIR=$(mktemp -d),沙箱内可写
-  #   - 构建全程离线:build.zig.zon 里声明的 zbench 只在 `zig build bench` 时才会
-  #     被惰性解析,默认 build/install 不触发网络 fetch(已在空缓存下实测)
-  #
-  # nixpkgs hook 默认是 --release=safe;这里按上游 README 推荐用 ReleaseFast,
-  # 并保留 nixpkgs 的 -Dcpu=baseline 可复现性默认
-  dontSetZigDefaultFlags = true;
-  zigBuildFlags = [
-    "-Dcpu=baseline"
-    "-Doptimize=ReleaseFast"
-  ];
+  nativeBuildInputs = [ makeWrapper ];
 
-  nativeInstallCheckInputs = [ versionCheckHook ];
-  doInstallCheck = true;
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p $out/Applications $out/bin
+    cp -R skhd.app $out/Applications/
+
+    # 用 wrapper 而不是 bin/ 下的软链：skhd 通过 executablePath 找同目录的
+    # skhd-grabber，并且 --install-grabber / --install-service 会检查路径里
+    # 有没有 `.app/Contents/MacOS/`；直接执行 bundle 里的二进制才能满足。
+    makeWrapper "$out/Applications/skhd.app/Contents/MacOS/skhd" $out/bin/skhd
+
+    runHook postInstall
+  '';
+
+  # 上游 bundle 已经带 _CodeSignature，stdenv 的 fixup（strip / 重签名）会
+  # 破坏 Contents/_CodeSignature 里记录的哈希，让 macOS 认为 app 损坏。
+  dontFixup = true;
 
   meta = {
-    description = "Simple hotkey daemon for macOS (Zig implementation of skhd)";
+    description = "Simple hotkey daemon for macOS (Zig implementation of skhd, upstream macOS bundle)";
     homepage = "https://github.com/jackielii/skhd.zig";
     license = lib.licenses.mit;
     mainProgram = "skhd";
-    platforms = lib.platforms.darwin;
+    platforms = [ "aarch64-darwin" ];
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 })

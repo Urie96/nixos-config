@@ -1,4 +1,4 @@
-{ inputs, self, ... }:
+{ self, ... }:
 {
   flake.wrappers.neovim =
     {
@@ -31,13 +31,30 @@
               inherit (old.src) rev hash;
             };
           });
+          # nixpkgs 这次从 Codeberg 取的 rev f6809e3 还没同步到 GitHub 镜像，
+          # fetchFromGitHub 会 404；改用 GitHub 上同一批次的 2026-12-13 提交。
           nvim-lint = super.nvim-lint.overrideAttrs (old: {
             src = pkgs.fetchFromGitHub {
               owner = "mfussenegger";
               repo = "nvim-lint";
-              inherit (old.src) rev hash;
+              rev = "232133d6aac0863e839abd81260c37da4c03f051";
+              hash = "sha256-wDdDK+a8Rw1MhWL066jmnuDvHoUXGtdSq61ngpZ4soU=";
             };
           });
+          # nixpkgs 的 rustaceanvim check 会拉 vscode-lldb.adapter；adapter 的
+          # callPackage 没传它自己定义的 lldb 19，结果拿了默认的 lldb 23，而
+          # LLDB 23 在 Darwin 上要 xcrun codesign（沙箱里没有）导致整个 neovim
+          # 闭包构建失败。rustaceanvim 是 lua 包再包成 vim 插件，check 的
+          # nativeCheckInputs 在内层 luajitPackages.rustaceanvim 上，所以要
+          # 覆盖内层再重新 buildNeovimPlugin；只 override 外层 vimplugin 没用。
+          rustaceanvim = if pkgs.stdenv.hostPlatform.isDarwin then
+            pkgs.neovimUtils.buildNeovimPlugin {
+              luaAttr = pkgs.neovim-unwrapped.lua.pkgs.rustaceanvim.overrideAttrs (
+                _: { doCheck = false; }
+              );
+            }
+          else
+            super.rustaceanvim;
         }
       );
     in
@@ -46,7 +63,8 @@
 
       imports = [ wlib.wrapperModules.neovim ];
 
-      package = inputs.neovim-nightly-overlay.packages.${pkgs.stdenv.hostPlatform.system}.neovim;
+      # 用 nixpkgs（nixos-unstable）的 neovim，不再跟 nightly overlay。
+      package = pkgs.neovim-unwrapped;
 
       # 关掉 ruby provider host（默认是开着的）。原因不是「不需要 ruby」这么简单：
       # 上游 nvim 模块里 `hosts.ruby` 的默认值

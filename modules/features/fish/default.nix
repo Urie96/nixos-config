@@ -109,9 +109,6 @@
         enableGitIntegration = false;
       };
 
-      # devenv 本体（原来由 wrapper 的 runtimePkgs 提供）
-      home.packages = [ pkgs.devenv ];
-
       # 通用环境变量放 `home.sessionVariables`，不塞在 fish 的 shellInit 里：
       # Home Manager 会把它们生成进 hm-session-vars.sh，由 HM 生成的
       # fish/config.fish 在 shellInit 之前 source（fish -c 等非交互调用也覆盖），

@@ -80,10 +80,10 @@
       programs.command-not-found.enable = false;
 
       i18n.defaultLocale = "zh_CN.UTF-8";
-      i18n.supportedLocales = [
-        "zh_CN.UTF-8/UTF-8"
-        "en_US.UTF-8/UTF-8"
-      ];
+      # NixOS 默认会按 i18n.supportedLocales 对 glibcLocales 做 override，生成只有本机
+      # 配置才有的派生（缓存里没有，每次 nixpkgs 更新都要本地重编）。直接用 nixpkgs
+      # 默认的 allLocales = true 版本，可命中 cache.nixos.org，代价是 locale 表大一些。
+      i18n.glibcLocales = pkgs.glibcLocales;
 
       environment.systemPackages = with pkgs; [
         kitty.terminfo
