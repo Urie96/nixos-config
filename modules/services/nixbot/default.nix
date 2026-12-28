@@ -293,11 +293,19 @@
   # `Delegate = memory` + 往 leaf 写 memory.max 限制每个 evaluation 的内存
   # （nixosModules/nixbot.nix 的 serviceConfig）。v1 下 delegate 单个 controller
   # 拿不到预期效果，第一次跑 evaluation 时看一下 journal 再调。
-  flake.sysModules.nixbot = {
-    imports = [ self.inputs.nixbot.nixosModules.nixbot ];
+  flake.sysModules.nixbot =
+    { pkgs, ... }:
+    {
+      imports = [ self.inputs.nixbot.nixosModules.nixbot ];
 
-    services.nixbot = {
-      enable = true;
+      services.nixbot = {
+        enable = true;
+
+        # 和 nixosModules.nixbot 里同一条：nixbot 的包装默认把 nix-eval-jobs 2.36.0
+        # 和 nixComponents 2.35 拼在一起（2.36 源码要 nix/store/derivation/full-inputs.hh，
+        # 编译必挂）。devbox 走的是这个 sysModules 入口，所以这里也要覆盖成 nixpkgs
+        # 里配对好的 pkgs.nix-eval-jobs（nixComponents 2.36.x）。
+        packages.nix-eval-jobs = pkgs.nix-eval-jobs;
 
       # 没接 forge 时 domain 只进 baseUrl（OAuth redirect、webhook URL 都还不会
       # 用到）；浏览器的 same_origin 校验看的是 Sec-Fetch-Site / Origin，所以用
