@@ -16,6 +16,7 @@ let
   # 同理，这个 attr 名必须叫 `diagram-design`（updater 按 pkgs/ 下的目录名找
   # `packages.<system>.<name>`，nix-update 也只认这个名字对得上）。
   diagram-design = pkgs.callPackage ./diagram-design { };
+  capdrop = pkgs.callPackage ./capdrop { };
 in
 {
   updater = pkgs.callPackage ./updater { };
@@ -29,12 +30,14 @@ in
   # 这两个名字对得上。skill 本体在 skills.ffmpeg-skill，不在 packages 里。
   inherit ffmpeg-skill;
   inherit diagram-design;
+  inherit capdrop;
   skills = import ./skills {
     inherit
       pkgs
       mattpocock-skills
       ui-ux-pro-max-skill
       anthropic-skills
+      capdrop
       ;
     # 传进去叫 ffmpeg-skill-src / diagram-design-src，免得和下面
     # `skills.ffmpeg-skill`、`skills.diagram-design` 这些 skill 名字在同一个

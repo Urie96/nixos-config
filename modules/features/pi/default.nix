@@ -243,6 +243,8 @@ in
             "image-gen"
             # 本仓库自己维护：SearXNG 搜索 + 读页面，替代 rpiv-web-tools 扩展
             "web-tools"
+            # 本仓库自己维护：浏览器表单收集凭据 → 本地 CLI 环境变量（capdrop / secret-input）
+            "secret-input"
           ] (name: "${nur.skills.${name}}/skills/${name}")
           // {
             agent-browser = "${pkgs.agent-browser}/skills/agent-browser";

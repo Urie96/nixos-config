@@ -44,6 +44,7 @@
       harmonia
       cache-push
       apprise-server
+      capdrop
       # llm-api-proxy
       postgresql
       lldap
