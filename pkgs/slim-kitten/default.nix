@@ -4,13 +4,13 @@
 }:
 buildGoModule rec {
   pname = "slim-kitten";
-  version = "0-unstable-2026-12-05";
+  version = "0-unstable-2026-12-28";
 
   src = fetchFromGitHub {
     owner = "Urie96";
     repo = pname;
-    rev = "22aab590dbf988b2a6ee2ccc459d0daaab7f4b64";
-    sha256 = "sha256-x3yf5vhbtKE79+Vlxwbk6tD/iFbGwBEICf/yoEimEqY=";
+    rev = "84915d432a15d9f0715db8750961979e90440a68";
+    sha256 = "sha256-5RRvHvBT2wik73wCWN7uNLq8Bt27xKGAVpyuThuYKag=";
   };
 
   vendorHash = null;

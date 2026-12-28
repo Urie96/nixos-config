@@ -41,6 +41,20 @@
               hash = "sha256-wDdDK+a8Rw1MhWL066jmnuDvHoUXGtdSq61ngpZ4soU=";
             };
           });
+          # nixpkgs 的 rustaceanvim check 会拉 vscode-lldb.adapter；adapter 的
+          # callPackage 没传它自己定义的 lldb 19，结果拿了默认的 lldb 23，而
+          # LLDB 23 在 Darwin 上要 xcrun codesign（沙箱里没有）导致整个 neovim
+          # 闭包构建失败。rustaceanvim 是 lua 包再包成 vim 插件，check 的
+          # nativeCheckInputs 在内层 luajitPackages.rustaceanvim 上，所以要
+          # 覆盖内层再重新 buildNeovimPlugin；只 override 外层 vimplugin 没用。
+          rustaceanvim = if pkgs.stdenv.hostPlatform.isDarwin then
+            pkgs.neovimUtils.buildNeovimPlugin {
+              luaAttr = pkgs.neovim-unwrapped.lua.pkgs.rustaceanvim.overrideAttrs (
+                _: { doCheck = false; }
+              );
+            }
+          else
+            super.rustaceanvim;
         }
       );
     in

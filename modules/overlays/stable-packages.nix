@@ -35,6 +35,15 @@ let
     # 会跟着改用它构建，输出 hash 与 Hydra 缓存不一致，导致 whisper-cpp 和
     # ffmpeg-full 都要本地重编。
     "llama-cpp-vulkan"
+    # interactive-html-bom 2.13.0 的 pyproject 元数据名是 InteractiveHtmlBom，
+    # 与 derivation 的 pname interactive-html-bom 对不上，pythonMetadataCheckPhase
+    # 在 Python 3.14 下会失败；stable 的 2.12.0 已缓存可直接用。
+    "interactive-html-bom"
+    # unstable 的 herdr 0.9.5 在 aarch64-darwin 上没有二进制缓存（它依赖的
+    # unstable zig_0_16 在 darwin 上因为 Clang 23 编译失败，Hydra 也就没有
+    # herdr 产物），会拉去本地从头编。stable 里是同一个 0.9.5，但用 Clang 21
+    # 编的 zig_0_16、产物在 cache.nixos.org 上有，直接钉 stable 即可命中缓存。
+    "herdr"
   ];
 
   # 只替换这几个属性，pre/post 都取当前 nixpkgs 的对应包，
