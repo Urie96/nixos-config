@@ -14,7 +14,7 @@
       # `mtw`（无运行时依赖），前端是静态站点在 $out/share/public，由 nginx 托管。
       pkg = nur.music-tag-web;
 
-      port = 8080;
+      port = 3121;
 
       # 曲库根目录。现在由 navidrome（只读）和 mtw（读写）共用这一个目录：
       #   - 目录 2775 + setgid，owner 是 mtw 的服务用户、组是 music；
