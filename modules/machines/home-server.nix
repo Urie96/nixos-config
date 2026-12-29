@@ -15,6 +15,8 @@
         amd
         selfhost
         full
+        # vdirsyncer / khal / khard / todoman 走 Home Manager
+        pim
         # rea（逆向工程 CLI + MCP + Ghidra 引擎），见 modules/features/rea.nix
         rea
         server

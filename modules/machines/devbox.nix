@@ -27,6 +27,8 @@
             # 本机；下面各服务模块只写自己的配置，不再各自 import 上游模块。
             nixos-upstream
             full
+            # vdirsyncer / khal / khard / todoman 走 Home Manager
+            pim
             sops
             work
             gitea-work

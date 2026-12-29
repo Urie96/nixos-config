@@ -8,8 +8,6 @@
       mbsync
       notmuch
       mitmproxy
-      vdirsyncer
-      todoman
       fullPkgs
       herdr
       dotfiles
@@ -39,8 +37,6 @@
         mbsync
         notmuch
         mitmproxy
-        vdirsyncer
-        todoman
 
         fullPkgs
         herdr
@@ -59,8 +55,6 @@
       mbsync
       notmuch
       mitmproxy
-      vdirsyncer
-      todoman
       fullPkgs
       herdr
       dotfiles
