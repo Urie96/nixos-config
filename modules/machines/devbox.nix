@@ -29,6 +29,8 @@
             full
             # vdirsyncer / khal / khard / todoman 走 Home Manager
             pim
+            # himalaya / mbsync / msmtp / notmuch 走 Home Manager
+            email
             sops
             work
             gitea-work

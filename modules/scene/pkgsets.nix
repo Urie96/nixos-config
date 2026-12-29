@@ -157,14 +157,13 @@ let
     in
     with pkgs;
     [
-      # himalaya/mbsync/notmuch 由各自的 `<class>Modules.<name>` 安装（见
+      # himalaya/mbsync/notmuch 由 Home Manager 的 email feature 配置（见
       # modules/scene/full.nix）；rclone 走 Home Manager 的 programs.rclone，
       # vdirsyncer/khal/khard/todoman 走 Home Manager 的 pim feature，mitmproxy 走
       # Home Manager 的 home.packages（见 modules/features/mitmproxy）。
       nur.lazydeck
 
       yq-go
-      msmtp
       mpv
     ];
 

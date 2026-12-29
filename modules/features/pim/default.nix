@@ -104,7 +104,7 @@ let
                 url = "https://caldav.lubui.com:8443/urie/personal/";
                 userName = "urie";
                 passwordCommand = [
-                  "rbw"
+                  "${pkgs.rbw}/bin/rbw"
                   "get"
                   "caldav.lubui.com"
                 ];
@@ -126,7 +126,7 @@ let
                 url = "https://caldav.larkoffice.com/u_unvi2037/609B3BBF-9D91-801C-609B-3BBF9D91801C/";
                 userName = "u_unvi2037";
                 passwordCommand = [
-                  "rbw"
+                  "${pkgs.rbw}/bin/rbw"
                   "get"
                   "lark caldav"
                 ];
@@ -153,7 +153,7 @@ let
               url = "https://caldav.lubui.com:8443/urie/contacts/";
               userName = "urie";
               passwordCommand = [
-                "rbw"
+                "${pkgs.rbw}/bin/rbw"
                 "get"
                 "caldav.lubui.com"
               ];

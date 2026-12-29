@@ -4,9 +4,6 @@
     imports = with self.nixosModules; [
       base
       rclone
-      himalaya
-      mbsync
-      notmuch
       mitmproxy
       fullPkgs
       herdr
@@ -33,10 +30,7 @@
         font
 
         rclone
-        himalaya
-        mbsync
-        notmuch
-        mitmproxy
+          mitmproxy
 
         fullPkgs
         herdr
@@ -51,9 +45,6 @@
     imports = with self.sysModules; [
       base
       rclone
-      himalaya
-      mbsync
-      notmuch
       mitmproxy
       fullPkgs
       herdr

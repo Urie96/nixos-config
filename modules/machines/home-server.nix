@@ -17,6 +17,8 @@
         full
         # vdirsyncer / khal / khard / todoman 走 Home Manager
         pim
+        # himalaya / mbsync / msmtp / notmuch 走 Home Manager
+        email
         # rea（逆向工程 CLI + MCP + Ghidra 引擎），见 modules/features/rea.nix
         rea
         server
