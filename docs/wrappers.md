@@ -40,7 +40,7 @@
 
 - `constructFiles.<file> = { relPath = "${config.binName}config"; content = …; };`
 - 引用时用 `config.constructFiles.<file>.path`（占位符），不用 `.outPath`，否则产物自引用。
-- 想留覆盖口就照 `modules/wrappers/vdirsyncer/module.nix`：`configFile` 用 `wlib.types.file { path = lib.mkOptionDefault config.constructFiles.<file>.path; }`。
+- 想留覆盖口就定义一个 `configFile` 选项，类型用 `wlib.types.file { path = lib.mkOptionDefault config.constructFiles.<file>.path; }`。
 
 完成标准：`nix build .#foo` 出包，`$out` 里有 `bin/foo` 和内容正确的生成配置。（wrapper 默认都导出成 `packages.<system>.<name>`；`flake.nix` 的 `wrappers.packages` 里标了 `true` 的会被排除。）
 

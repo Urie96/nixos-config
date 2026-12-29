@@ -4,12 +4,7 @@
     imports = with self.nixosModules; [
       base
       rclone
-      himalaya
-      mbsync
-      notmuch
       mitmproxy
-      vdirsyncer
-      todoman
       fullPkgs
       herdr
       dotfiles
@@ -35,12 +30,7 @@
         font
 
         rclone
-        himalaya
-        mbsync
-        notmuch
-        mitmproxy
-        vdirsyncer
-        todoman
+          mitmproxy
 
         fullPkgs
         herdr
@@ -55,12 +45,7 @@
     imports = with self.sysModules; [
       base
       rclone
-      himalaya
-      mbsync
-      notmuch
       mitmproxy
-      vdirsyncer
-      todoman
       fullPkgs
       herdr
       dotfiles
