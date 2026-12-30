@@ -13,6 +13,8 @@
       api-keys
       user
       fish
+      bat
+      rbw
       lazygit
       pi
       neovim
@@ -28,6 +30,8 @@
   flake.darwinModules.base = {
     imports = with self.darwinModules; [
       fish
+      bat
+      rbw
       lazygit
       pi
       neovim
@@ -56,6 +60,8 @@
       nix-daemon
       user
       fish
+      bat
+      rbw
       lazygit
       pi
       # /etc/fonts 换成 Nix 生成的那份（字体包直接进 <dir>）。五个 class 的字体
@@ -80,6 +86,8 @@
       sshd
       ssh
       fish
+      bat
+      rbw
       lazygit
       pi
       neovim

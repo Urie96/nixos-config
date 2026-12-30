@@ -38,7 +38,6 @@ let
       sqlite
       procps
 
-      bat
       delta
 
       pv
@@ -73,7 +72,6 @@ let
       gnutar
       gcc
       tea
-      rbw
       pinentry-tty
       nix-tree
     ]);
@@ -143,7 +141,6 @@ let
       cargo
       nodejs
       pnpm
-      uv
     ];
 
   getExtraPkgs =
@@ -164,7 +161,6 @@ let
       nur.lazydeck
 
       yq-go
-      mpv
     ];
 
   # full = 下面所有包集的并集，顺序与上面定义一致。

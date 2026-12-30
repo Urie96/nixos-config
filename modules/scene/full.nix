@@ -8,6 +8,8 @@
       fullPkgs
       herdr
       dotfiles
+      mpv
+      uv
     ];
   };
 
@@ -30,11 +32,13 @@
         font
 
         rclone
-          mitmproxy
+        mitmproxy
 
         fullPkgs
         herdr
         dotfiles
+        mpv
+        uv
         kitty
         zen-browser
         tinycast
@@ -49,6 +53,8 @@
       fullPkgs
       herdr
       dotfiles
+      mpv
+      uv
     ];
   };
 
@@ -70,6 +76,8 @@
         rclone
         herdr
         dotfiles
+        mpv
+        uv
       ];
     };
 }
