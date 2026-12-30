@@ -56,6 +56,9 @@
             # modules/services/hindsight.nix）：只监听 127.0.0.1:8888。
             # hindsight
             pots-work
+            # rbw-agent systemd user socket + 开机解锁（方案 B），见
+            # modules/features/rbw-headless.nix
+            rbw-headless
           ])
           ++ [
             (
