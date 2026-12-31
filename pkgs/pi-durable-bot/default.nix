@@ -16,7 +16,7 @@ buildNpmPackage (finalAttrs: {
     hash = "sha256-bFAL3D1Ftt6jWSP+LgZhT4n+Hbp4kEFKT1Rkxq6zyBA=";
   };
 
-  npmDepsHash = "sha256-oDq8tfRtci38fi9ktrpJZbb2i+InnCut6HpEMcMrxgI=";
+  npmDepsHash = "sha256-/4OYoBuleGX8ySE9DgrN6szG1OSw3rHlinw/CQEGCUc=";
 
   # 上游要求 Node.js 24+，nixpkgs 的 nodejs 已经满足。
   inherit nodejs;
