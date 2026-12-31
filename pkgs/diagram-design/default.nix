@@ -37,8 +37,8 @@ stdenvNoCC.mkDerivation {
   src = fetchFromGitHub {
     owner = "cathrynlavery";
     repo = "diagram-design";
-    rev = "53c31583f133f4688563c1801725712152f3729f";
-    hash = "sha256-tgZxJ5d+UhGuQxQr6Vq6eUohGhucgAHZ9JVkCw9GQF4=";
+    rev = "faa9d4fdd6a57736fa5061c33e97e0e6ce86b16f";
+    hash = "sha256-uJbjjUBKjHo9NMZIXt1kq//U72viFv7FNnJl6HOFnVM=";
   };
 
   # 纯文件 payload：没有 configure/build 步骤。
