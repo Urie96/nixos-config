@@ -1,31 +1,33 @@
 { self, ... }:
 let
-  # 个人 dotfiles：把 ./dotConfig 整棵软链到 ~/.config，macOS 上再补
-  # Rime 与 rbw 的固定路径。
+  # 个人 dotfiles 里没有 Home Manager 模块、直接按文件挂载的部分。
+  # 其他配置已经拆到各自的 feature（bat / mpv / uv / rbw）和
+  # modules/desktop/{hyprland,niri}.nix。
+  #
+  # 注意：不再整棵软链 ./dotConfig 到 ~/.config。HM 的 xdg.configFile 会创建
+  # ~/.config 目录并写各个文件，和目录软链会冲突。
   homeModule =
     {
-      config,
       pkgs,
       lib,
       ...
     }:
     {
       config = {
-        home.file = {
-          ".config" = {
-            source = ./dotConfig;
-            recursive = true;
-          };
-        }
-        // (lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        home.file = lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
           "Library/Rime" = {
             # pkgs.rime-ice 由 overlays.rime-ice 提供，已包含 emoji 补丁与
             # modules/overlays/rime-ice/custom 里的个人配置。
             source = "${pkgs.rime-ice}/share/rime-data";
             recursive = true;
           };
-          "Library/Application Support/rbw/config.json".source = ./dotConfig/rbw/config.json;
-        });
+        };
+
+        xdg.configFile = {
+          "lazydeck/init.lua".source = ./dotConfig/lazydeck/init.lua;
+          "pip/pip.conf".source = ./dotConfig/pip/pip.conf;
+          "keyd/app.conf".source = ./dotConfig/keyd/app.conf;
+        };
       };
     };
 in

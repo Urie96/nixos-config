@@ -39,6 +39,9 @@
         hacbrewpacklz
         fail2ban
         pots-home
+        # rbw-agent systemd user socket + 开机解锁（方案 B），见
+        # modules/features/rbw-headless.nix
+        rbw-headless
       ];
 
       my.mainUser.name = "urie";

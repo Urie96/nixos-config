@@ -16,13 +16,7 @@
       # 找回密码的邮件链接、Kobo 同步端点都从这个值拼出来，写错就指向打不开的地址。
       appUrl = "https://${domain}:8443";
 
-      # 书库放在模块给的 StateDirectory（StateDirectory = "bookorbit"，
-      # /var/lib/bookorbit 由 systemd 自动建好并 chown 给 bookorbit 用户）下面，
-      # 不用 tmpfiles 也不用 ReadWritePaths：故意不碰 /mnt/hdd，/var/lib 这个路径
-      # 在 sandbox 里本来就属于可写的 StateDirectory。
-      #
-      # 目录本身不用提前建：网页里「新建书库」的目录选择器会在下面建子目录。
-      libraryDir = "/var/lib/bookorbit/books";
+      libraryDir = "/var/lib/bookorbit";
 
       gen = config.clan.core.vars.generators.bookorbit;
       envFile = gen.files.env.path;
