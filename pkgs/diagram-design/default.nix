@@ -32,13 +32,13 @@
 
 stdenvNoCC.mkDerivation {
   pname = "diagram-design";
-  version = "2.6.286-unstable-2026-12-30";
+  version = "2.6.286-unstable-2026-12-31";
 
   src = fetchFromGitHub {
     owner = "cathrynlavery";
     repo = "diagram-design";
-    rev = "faa9d4fdd6a57736fa5061c33e97e0e6ce86b16f";
-    hash = "sha256-uJbjjUBKjHo9NMZIXt1kq//U72viFv7FNnJl6HOFnVM=";
+    rev = "d11bed3ec1e1da14d7c35999b493090a4f28f69a";
+    hash = "sha256-2xy972VABTmGeFjThzwAdQZGW98guR7iVm+5ow3BZHg=";
   };
 
   # 纯文件 payload：没有 configure/build 步骤。
