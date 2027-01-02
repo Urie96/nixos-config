@@ -16,6 +16,7 @@ buildNpmPackage (finalAttrs: {
     hash = "sha256-cGAsmBLZz/mTO+wOfA20S3f7/rI4l0jIZwh3Ni8IwkM=";
   };
 
+  # npmDepsHash 需要随 package-lock 更新（nixbot 的 bump 不会自动改）。
   npmDepsHash = "sha256-Vv7nVF4uhEGmZ5fRF2vXn+FBTO74ddPX05R12geLSOc=";
 
   # 上游要求 Node.js 24+，nixpkgs 的 nodejs 已经满足。
